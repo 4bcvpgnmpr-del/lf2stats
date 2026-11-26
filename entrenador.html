@@ -3566,6 +3566,18 @@ const tiLado = (z, x) => { x = x || {}; let pts = 0, ac = 0, it = 0, fa = 0; con
 const tiDuelo = (z, d) => { const A = tiLado(z, d.ra), B = tiLado(z, d.rb), jug = A.jugo && B.jugo;
   return { A, B, jug, gan: !jug ? null : (A.pts > B.pts ? "a" : B.pts > A.pts ? "b" : "e") }; };
 const tiNombre = (s, id) => { const j = (s.part || []).find(p => p.id === id); return j ? j.nombre : "—"; };
+/* quién ha jugado con quién: cuenta los duelos YA JUGADOS de las demás sesiones */
+const tiKey = (a, b) => [String(a), String(b)].sort().join("|");
+const tiHistorial = (L, exceptId) => { const H = {}; (L || []).forEach(s => { if (exceptId && s.id === exceptId) return; const z = s.zonas || [];
+  tiDuelos(s).forEach(d => { if (!d.a || !d.b || d.a === d.b || !tiDuelo(z, d).jug) return; const e = (H[tiKey(d.a, d.b)] = H[tiKey(d.a, d.b)] || { n: 0, ult: "" }); e.n++; if (!e.ult || s.fecha > e.ult) e.ult = s.fecha; }); }); return H; };
+/* parejas nuevas: prueba muchos sorteos y se queda con el que menos repite duelos */
+const tiParejas = (ids, H) => { const c = (a, b) => ((H[tiKey(a, b)] || {}).n || 0), tot = (p) => p.reduce((t, [a, b]) => t + c(a, b) * c(a, b) + c(a, b), 0);
+  let mejor = null, mc = Infinity;
+  for (let it = 0; it < 500 && mc > 0; it++) { const o = ids.slice().sort(() => Math.random() - .5), p = []; for (let i = 0; i + 1 < o.length; i += 2) p.push([o[i], o[i + 1]]);
+    let mejora = true; while (mejora) { mejora = false; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const a = p[i], b = p[j], act = c(a[0], a[1]) + c(b[0], b[1]);
+      if (c(a[0], b[0]) + c(a[1], b[1]) < act) { p[i] = [a[0], b[0]]; p[j] = [a[1], b[1]]; mejora = true; } else if (c(a[0], b[1]) + c(a[1], b[0]) < act) { p[i] = [a[0], b[1]]; p[j] = [a[1], b[0]]; mejora = true; } } }
+    const k = tot(p); if (k < mc) { mc = k; mejor = { p, sobra: o.length % 2 ? o[o.length - 1] : null }; } }
+  return mejor || { p: [], sobra: ids[0] || null }; };
 const tiRecoger = (L) => { const rec = {};
   L.forEach(s => { const z = s.zonas || []; tiDuelos(s).forEach(d => { const t = tiDuelo(z, d); if (!t.jug) return;
     [["a", t.A, t.B], ["b", t.B, t.A]].forEach(([k, m, o]) => { const id = d[k], n = tiNombre(s, id); const r = (rec[id] = rec[id] || { id, n, v: 0, d: 0, e: 0, pts: 0, ac: 0, it: 0 });
@@ -3629,7 +3641,10 @@ async function tiroGuardar() {
 }
 const tiAuto = () => { clearTimeout(TI.tm); TI.tm = setTimeout(() => tiroGuardar(), 700); };
 function tiroEditor() {
-  const s = TI.ses, c = $c("tiroCont"), z = s.zonas, ds = tiDuelos(s);
+  const s = TI.ses, c = $c("tiroCont"), z = s.zonas, ds = tiDuelos(s), H = tiHistorial(TI.lista, s.id), HT = tiHistorial([...(TI.lista || []).filter(x => x.id !== s.id), s]);
+  const hist = () => { const P = (s.part || []); if (P.length < 2) return ""; const hecho = (a, b) => HT[tiKey(a, b)];
+    return `<details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;">🤝 Quién ha jugado con quién</summary><div style="margin-top:8px;font-size:13.5px;">${P.map(p => { const ya = P.filter(q => q.id !== p.id && hecho(p.id, q.id)), fa = P.filter(q => q.id !== p.id && !hecho(p.id, q.id));
+      return `<div style="padding:6px 0;border-bottom:1px solid var(--wood-line);"><b>${esc(p.nombre)}</b><div>${ya.length ? ya.map(q => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:10px;background:#e8f6ec;">✅ ${esc(q.nombre)}${hecho(p.id, q.id).n > 1 ? " ×" + hecho(p.id, q.id).n : ""}</span>`).join("") : '<span style="color:var(--ink-soft);">Todavía no ha jugado con nadie</span>'}</div>${fa.length ? `<div>${fa.map(q => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:10px;background:#fdeee3;">🆕 ${esc(q.nombre)}</span>`).join("")}</div>` : '<div style="color:#1f7a5a;">Ya ha jugado con todas 🎉</div>'}</div>`; }).join("")}</div></details>`; };
   const opt = (sel) => `<option value="">— elegir —</option>${(s.part || []).map(p => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}`;
   const cab = `<button class="gris" style="padding:7px 12px;" id="tiVol">← Sesiones</button>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><input id="tiTit" value="${esc(s.titulo)}" style="flex:1;min-width:180px;"><input type="date" id="tiFec" value="${esc(s.fecha)}"></div>
@@ -3644,10 +3659,10 @@ function tiroEditor() {
           <label style="font-size:13px;">Tiros por serie<br><input id="tiST" type="number" min="1" max="50" value="5" style="width:70px;"></label>
           <button class="naranja" style="padding:7px 12px;" id="tiSer">Crear series</button><button class="gris" style="padding:7px 12px;" id="tiZon">Zonas por defecto</button></div></div>
       <div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;">${TIJ.map(j => `<label style="display:flex;gap:5px;align-items:center;font-size:14px;"><input type="checkbox" data-jp="${j.id}" ${(s.part || []).some(p => p.id === String(j.id)) ? "checked" : ""}> ${esc(j.nombre)}</label>`).join("")}</div></details>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;"><button class="naranja" style="padding:7px 12px;" id="tiDAdd">+ Añadir duelo</button><button class="gris" style="padding:7px 12px;" id="tiSort">🎲 Sortear parejas</button></div>`;
+    ${hist()}<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px;"><button class="naranja" style="padding:7px 12px;" id="tiDAdd">+ Añadir duelo</button><button class="gris" style="padding:7px 12px;" id="tiSort">🎲 Sortear parejas (sin repetir)</button></div>`;
   const duelo = (d, n) => { const t = tiDuelo(z, d), cl = (k) => t.gan === k ? "background:#e8f6ec;font-weight:800;" : (t.gan && t.gan !== "e" ? "background:#fbeeee;" : "");
     const inp = (k, q) => `<input class="tiN" type="number" min="0" max="${q.tiros}" data-d="${n}" data-l="${k}" data-z="${q.id}" value="${(d["r" + k] || {})[q.id] != null && (d["r" + k] || {})[q.id] !== "" ? d["r" + k][q.id] : ""}">`;
-    return `<div class="item"  style="padding:10px;margin-bottom:12px;"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Duelo ${n + 1}</b><select data-da="${n}" style="width:auto;flex:1;min-width:140px;max-width:260px;">${opt(d.a)}</select><b>vs</b><select data-db="${n}" style="width:auto;flex:1;min-width:140px;max-width:260px;">${opt(d.b)}</select><span style="flex:1;"></span>${t.jug ? `<b>${t.gan === "e" ? "🤝 Empate" : "✅ Gana " + esc(tiNombre(s, d[t.gan]))}</b>` : ""}<button class="gris" style="color:#b3261e;padding:7px 12px;" data-dd="${n}">✕</button></div>
+    return `<div class="item"  style="padding:10px;margin-bottom:12px;"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;"><b>Duelo ${n + 1}</b>${(() => { if (!d.a || !d.b) return ""; const h = H[tiKey(d.a, d.b)]; return h ? `<small style="color:#b3261e;font-weight:700;">⚠ ya se enfrentaron ${h.n} ${h.n === 1 ? "vez" : "veces"} (última: ${esc(h.ult)})</small>` : `<small style="color:#1f7a5a;font-weight:700;">🆕 primera vez</small>`; })()}<select data-da="${n}" style="width:auto;flex:1;min-width:140px;max-width:260px;">${opt(d.a)}</select><b>vs</b><select data-db="${n}" style="width:auto;flex:1;min-width:140px;max-width:260px;">${opt(d.b)}</select><span style="flex:1;"></span>${t.jug ? `<b>${t.gan === "e" ? "🤝 Empate" : "✅ Gana " + esc(tiNombre(s, d[t.gan]))}</b>` : ""}<button class="gris" style="color:#b3261e;padding:7px 12px;" data-dd="${n}">✕</button></div>
       <div style="overflow:auto;"><table class="tiTab"><tr><th style="text-align:left;">Zona</th><th>${esc(tiNombre(s, d.a))}</th><th>${esc(tiNombre(s, d.b))}</th></tr>
       ${z.map(q => `<tr><td style="text-align:left;">${esc(q.nombre)} <small style="color:var(--soft);">${q.pts}pt · /${q.tiros}</small></td><td>${inp("a", q)}</td><td>${inp("b", q)}</td></tr>`).join("")}
       <tr><td style="text-align:left;"><b>Puntos</b></td><td style="${cl("a")}">${t.A.pts}</td><td style="${cl("b")}">${t.B.pts}</td></tr><tr><td style="text-align:left;">Metidos – Fallados</td><td><b>${t.A.ac}</b> – ${t.A.fa}</td><td><b>${t.B.ac}</b> – ${t.B.fa}</td></tr><tr><td style="text-align:left;">Acierto</td><td>${t.A.pct}%</td><td>${t.B.pct}%</td></tr></table></div></div>`; };
@@ -3669,10 +3684,11 @@ function tiroEditor() {
   $c("tiZon").onclick = async () => { if (ds.some(d => Object.keys(d.ra || {}).length || Object.keys(d.rb || {}).length) && !await confirmar("Cambiar las zonas borra los resultados ya apuntados en los duelos. ¿Seguir?")) return; s.zonas = tiZonasBase(); ds.forEach(d => { d.ra = {}; d.rb = {}; }); tiAuto(); re(true); };
   c.querySelectorAll("[data-jp]").forEach(b => b.onchange = () => { const j = TIJ.find(x => String(x.id) === b.dataset.jp); s.part = (s.part || []).filter(p => p.id !== b.dataset.jp); if (b.checked) s.part.push({ id: b.dataset.jp, nombre: j.nombre }); tiAuto(); re(true); });
   $c("tiDAdd").onclick = () => { ds.push({ id: "d" + Math.random().toString(36).slice(2, 7), a: "", b: "", ra: {}, rb: {} }); tiAuto(); re(); };
-  $c("tiSort").onclick = async () => { if (ds.length && !await confirmar("Se sustituyen los duelos actuales por parejas nuevas al azar. ¿Seguir?")) return;
-    const ids = (s.part || []).map(p => p.id).sort(() => Math.random() - .5); ds.length = 0;
-    for (let i = 0; i + 1 < ids.length; i += 2) ds.push({ id: "d" + Math.random().toString(36).slice(2, 7), a: ids[i], b: ids[i + 1], ra: {}, rb: {} });
-    tiAuto(); re(); if (ids.length % 2) tiAviso("Sobra una jugadora sin pareja: " + tiNombre(s, ids[ids.length - 1])); };
+  $c("tiSort").onclick = async () => { if (ds.length && !await confirmar("Se sustituyen los duelos actuales por parejas nuevas, procurando que no repitan duelos ya jugados. ¿Seguir?")) return;
+    const ids = (s.part || []).map(p => p.id), r = tiParejas(ids, H); ds.length = 0;
+    r.p.forEach(([a, b]) => ds.push({ id: "d" + Math.random().toString(36).slice(2, 7), a, b, ra: {}, rb: {} }));
+    const rp = r.p.filter(([a, b]) => H[tiKey(a, b)]).length;
+    tiAuto(); re(); tiAviso((rp ? rp + " pareja" + (rp === 1 ? "" : "s") + " ya se había" + (rp === 1 ? "" : "n") + " enfrentado (no se podía evitar). " : "Todas las parejas son nuevas. ") + (r.sobra ? "Sobra una jugadora sin pareja: " + tiNombre(s, r.sobra) : "")); };
   c.querySelectorAll("[data-da]").forEach(e => e.onchange = () => { ds[+e.dataset.da].a = e.value; tiAuto(); re(); });
   c.querySelectorAll("[data-db]").forEach(e => e.onchange = () => { ds[+e.dataset.db].b = e.value; tiAuto(); re(); });
   c.querySelectorAll("[data-dd]").forEach(b => b.onclick = () => { ds.splice(+b.dataset.dd, 1); tiAuto(); re(); });
