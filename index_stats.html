@@ -9754,9 +9754,28 @@ function plantillaHtml(nombre) {
     <b>totales de la temporada</b>: anotados/intentados y su porcentaje, sumando todos sus partidos.</p>`;
 }
 
+// Para "mejores y peores" solo cuentan las que juegan de verdad: al menos la mitad
+// de los partidos del equipo y 10 minutos de media. Si asi quedan menos de 4,
+// se cogen las 6 con mas minutos.
+function jugadorasQueCuentan(filas) {
+  const pj = f => parseSpanishNumber(f.partidos);
+  const mn = f => parseSpanishNumber(f.MIN);
+  const maxPJ = Math.max(0, ...filas.map(f => pj(f) || 0));
+  const ok = filas.filter(f => {
+    const p = pj(f), m = mn(f);
+    if (maxPJ > 0 && p !== null && p < Math.ceil(maxPJ * 0.5)) return false;
+    if (m !== null && m < 10) return false;
+    return true;
+  });
+  if (ok.length >= 4) return ok;
+  return filas.slice().sort((a, b) => (mn(b) || 0) - (mn(a) || 0)).slice(0, 6);
+}
+
 // Tres mejores y tres peores del equipo en cada estadistica
 function mejoresPeoresHtml(nombre) {
-  const filas = plantillaDe(nombre);
+  const todas = plantillaDe(nombre);
+  const filas = jugadorasQueCuentan(todas);
+  const fuera = todas.length - filas.length;
   if (filas.length < 2) return `<p class="hint">Proximamente: hacen falta al menos dos jugadoras con datos.</p>`;
 
   const bloques = STATS_FICHA.map(([, corta, larga]) => {
@@ -9781,7 +9800,8 @@ function mejoresPeoresHtml(nombre) {
   }).filter(Boolean).join("");
 
   return bloques + `<p class="hint" style="margin-top:8px;">Comparacion dentro del propio equipo, con las medias por partido de la FEB.
-    En los porcentajes de tiro, tener pocos intentos distorsiona el dato: miralo junto a los minutos.</p>`;
+    En los porcentajes de tiro, tener pocos intentos distorsiona el dato: miralo junto a los minutos.
+    ${fuera > 0 ? `<br>No se cuentan ${fuera} jugadora${fuera === 1 ? "" : "s"} que han jugado menos de la mitad de los partidos o menos de 10 minutos de media.` : ""}</p>`;
 }
 
 /* --- Jugadas del rival --- */
@@ -10383,9 +10403,10 @@ function htmlImpresionInforme(nombre) {
 
   // Mejores y peores de cada faceta, dentro del propio equipo.
   // Esto salia en pantalla pero se habia quedado fuera del PDF.
-  const mejoresPeores = filas.length < 2 ? "" : (() => {
+  const filasMP = jugadorasQueCuentan(filas);
+  const mejoresPeores = filasMP.length < 2 ? "" : (() => {
     const bloques = STATS_FICHA.map(([, corta, larga]) => {
-      const con = filas
+      const con = filasMP
         .map(f => ({ j: f.jugadora, v: parseSpanishNumber(f[corta]), t: f[corta] }))
         .filter(x => x.v !== null && x.t !== "" && x.t !== null)
         .sort((x, y) => y.v - x.v);
@@ -11374,7 +11395,7 @@ function trozosEnvio(nombre) {
     });
 
     const bloques = STATS_FICHA.map(([, corta, larga]) => {
-      const con = plantilla
+      const con = jugadorasQueCuentan(plantilla)
         .map(f2 => ({ j: f2.jugadora, v: parseSpanishNumber(f2[corta]), t: f2[corta] }))
         .filter(x => x.v !== null && x.t !== "" && x.t !== null)
         .sort((x, y) => y.v - x.v);
