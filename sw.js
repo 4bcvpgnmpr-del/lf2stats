@@ -4,7 +4,7 @@
    - Con internet: se pide la versión nueva (máx. 4 s) y se guarda; sin internet o si tarda, se usa lo guardado.
    - Los datos en vivo (Supabase, FEB, Google Sheets, vídeos) nunca se guardan aquí: la app ya guarda su propia copia. */
 
-const CACHE = "scoutflow-2026-12-06b";
+const CACHE = "scoutflow-2026-12-06d";
 const IMG = "scoutflow-img";   /* fotos y escudos: se guardan aparte y no se borran al actualizar */
 const IMG_MAX = 1500;
 

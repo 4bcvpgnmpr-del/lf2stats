@@ -5964,10 +5964,21 @@ function showJugadoraDetail(playerName) {
     return `<div class="rank-row"><div class="rank-name">${escapeHtml(label)}</div>
       <div class="rank-value${hayTotal || hayMedia ? "" : " nd"}">${hayTotal ? escapeHtml(String(total)) : "N/D"}${hayMedia ? ` <span class="hint">(media ${escapeHtml(String(media))})</span>` : ""}</div></div>`;
   };
-  const totLine = (found, label) => lineaTotalMedia(
-    label,
-    found && found["Tot"] ? found["Tot"].display : "",
-    found && mediaOf(found) ? mediaOf(found).display : "");
+  const totLine = (found, label, campoCuadros) => {
+    const media = found && mediaOf(found) ? mediaOf(found) : null;
+    let tot = found && found["Tot"] ? found["Tot"].display : "";
+    if (!tot && found) {
+      /* la FEB a veces solo da la media: el total sale de los cuadros de partido o, si no, de media x partidos */
+      const tp = tirosDeJugadora(playerName, row["Equipo"] ? row["Equipo"].display : "");
+      if (campoCuadros && tp && tp[campoCuadros] !== undefined && tp.partidos) tot = String(tp[campoCuadros]);
+      else {
+        const pj = row["Part"] ? row["Part"].numeric : (tp ? tp.partidos : null);
+        const m = media ? parseSpanishNumber(media.display) : null;
+        if (pj && m !== null && !/:/.test(media.display)) tot = "≈" + Math.round(m * pj);
+      }
+    }
+    return lineaTotalMedia(label, tot, media ? media.display : "");
+  };
   const rankLine = (key, label) => {
     const r = categoryRank(key);
     return `<div class="rank-row"><div class="rank-name">${escapeHtml(label)}</div><div class="rank-value${r ? "" : " nd"}">${r ? `#${r.pos} de ${r.total}` : "N/D"}</div></div>`;
@@ -6046,8 +6057,8 @@ function showJugadoraDetail(playerName) {
         ${totLine(tap, "Tapones a favor")}
         ${totLine(tapC, "Tapones en contra")}
         ${totLine(mates, "Mates")}
-        ${totLine(faltasRec, "Faltas recibidas")}
-        ${totLine(faltasCom, "Faltas cometidas")}
+        ${totLine(faltasRec, "Faltas recibidas", "faltasRec")}
+        ${totLine(faltasCom, "Faltas cometidas", "faltasCom")}
         ${totLine(minutos, "Minutos jugados")}
         ${totLine(val, "Valoracion")}
       </div>
@@ -8403,7 +8414,7 @@ function calcularTirosDeLosPartidos() {
                   minutos: num("Minutos"), puntos: num("Puntos"), asistencias: num("Asistencias"),
                   perdidas: num("Perdidas"), robos: num("Robos"), tapones: num("Tapones"),
                   rebOf: num("RebOf"), rebDef: num("RebDef"), rebTot: num("RebTot"),
-                  valoracion: num("Valoracion"),
+                  valoracion: num("Valoracion"), faltasCom: num("FaltasCom"), faltasRec: num("FaltasRec"),
                   dorsales: cellText(r, "Dorsal") ? { [cellText(r, "Dorsal")]: 1 } : {} };
       clavesNombre(cellText(r, "Jugador"), cellText(r, "Equipo")).forEach(c => mapa.set(c, d));
     });
@@ -8419,8 +8430,8 @@ function calcularTirosDeLosPartidos() {
     const claves = clavesNombre(j, cellText(r, "Equipo"));
     if (!claves.length) return;
     let d = mapa.get(claves[0]);
-    if (!d) { d = { t2a: 0, t2i: 0, t3a: 0, t3i: 0, tla: 0, tli: 0, partidos: 0, rebOf: 0, rebDef: 0, dorsales: {} }; }
-    d.partidos++; d.rebOf += numDe(r, "REB_O"); d.rebDef += numDe(r, "REB_D");
+    if (!d) { d = { t2a: 0, t2i: 0, t3a: 0, t3i: 0, tla: 0, tli: 0, partidos: 0, rebOf: 0, rebDef: 0, faltasCom: 0, faltasRec: 0, dorsales: {} }; }
+    d.partidos++; d.rebOf += numDe(r, "REB_O"); d.rebDef += numDe(r, "REB_D"); d.faltasCom += numDe(r, "FAL_C"); d.faltasRec += numDe(r, "FAL_R");
     const dorsal = cellText(r, "Dorsal").trim();
     if (dorsal) d.dorsales[dorsal] = (d.dorsales[dorsal] || 0) + 1;
     [["T2", "t2"], ["T3", "t3"], ["TL", "tl"]].forEach(([col, pref]) => {
