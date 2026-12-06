@@ -1951,13 +1951,20 @@ function tiroLista() {
 }
 async function tiroGuardar() {
   const s = TI.ses, fila = { fecha: s.fecha, titulo: s.titulo, zonas: s.zonas, part: s.part, resultados: s.resultados };
-  const r = s.id ? await sb.from("tiro_sesiones").update(fila).eq("id", s.id) : await sb.from("tiro_sesiones").insert(fila).select().single();
-  if (r.error) { avisar("avisoTiro", "No se pudo guardar: " + r.error.message, "mal"); return; }
+  const est = (t, ok) => { const e = document.getElementById("tiEst"); if (e) { e.textContent = t; e.style.color = ok ? "#1f7a5a" : "#b3261e"; } };
+  est("Guardando…", true);
+  let r; try { r = s.id ? await sb.from("tiro_sesiones").update(fila).eq("id", s.id).select("id") : await sb.from("tiro_sesiones").insert(fila).select().single(); } catch (x) { r = { error: { message: String(x && x.message || x) } }; }
+  if (!r.error && s.id && (!r.data || !r.data.length)) r = { error: { message: "la base de datos no ha aceptado el cambio (sin permiso o sesión borrada)" } };
+  if (r.error) { est("⚠ NO guardado", false); (t => avisar("avisoTiro", t, "mal"))("No se pudo guardar: " + r.error.message + ". NO cierres ni recargues: haz una captura de los resultados."); TI.pend = true; return; }
+  TI.pend = false; est("✔ Guardado " + new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }), true);
   if (!s.id && r.data) s.id = r.data.id;
   const i = (TI.lista || []).findIndex(x => x.id === s.id); const copia = JSON.parse(JSON.stringify(s));
   if (i >= 0) TI.lista[i] = copia; else (TI.lista = TI.lista || []).unshift(copia);
 }
-const tiAuto = () => { clearTimeout(TI.tm); TI.tm = setTimeout(() => tiroGuardar(), 700); };
+const tiAuto = () => { TI.pend = true; clearTimeout(TI.tm); TI.tm = setTimeout(() => tiroGuardar(), 700); };
+const tiAlSalir = () => { if (TI.ses && TI.pend) { clearTimeout(TI.tm); tiroGuardar(); } };
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") tiAlSalir(); }); window.addEventListener("pagehide", tiAlSalir);
+window.addEventListener("beforeunload", (e) => { if (TI.ses && TI.pend) { e.preventDefault(); e.returnValue = ""; } });
 function tiroEditor() {
   const s = TI.ses, c = $("tiroCont"), z = s.zonas, ds = tiDuelos(s), H = tiHistorial(TI.lista, s.id), HT = tiHistorial([...(TI.lista || []).filter(x => x.id !== s.id), s]);
   const hist = () => { const P = (s.part || []); if (P.length < 2) return ""; const hecho = (a, b) => HT[tiKey(a, b)];
@@ -1965,7 +1972,7 @@ function tiroEditor() {
       return `<div style="padding:6px 0;border-bottom:1px solid var(--wood-line);"><b>${esc(p.nombre)}</b><div>${ya.length ? ya.map(q => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:10px;background:#e8f6ec;">✅ ${esc(q.nombre)}${hecho(p.id, q.id).n > 1 ? " ×" + hecho(p.id, q.id).n : ""}</span>`).join("") : '<span style="color:var(--ink-soft);">Todavía no ha jugado con nadie</span>'}</div>${fa.length ? `<div>${fa.map(q => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border-radius:10px;background:#fdeee3;">🆕 ${esc(q.nombre)}</span>`).join("")}</div>` : '<div style="color:#1f7a5a;">Ya ha jugado con todas 🎉</div>'}</div>`; }).join("")}</div></details>`; };
   const opt = (sel) => `<option value="">— elegir —</option>${(s.part || []).map(p => `<option value="${esc(p.id)}" ${p.id === sel ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}`;
   const cab = `<button class="boton fina gris" id="tiVol">← Sesiones</button>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><input id="tiTit" value="${esc(s.titulo)}" style="flex:1;min-width:180px;"><input type="date" id="tiFec" value="${esc(s.fecha)}"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;"><input id="tiTit" value="${esc(s.titulo)}" style="flex:1;min-width:180px;"><input type="date" id="tiFec" value="${esc(s.fecha)}"><span id="tiEst" style="align-self:center;font-size:13px;font-weight:700;color:#1f7a5a;"></span></div>
     <details style="margin-bottom:10px;"><summary style="cursor:pointer;font-weight:700;">⚙️ Zonas y jugadoras que compiten</summary>
       <div style="margin-top:8px;overflow:auto;"><table class="tiTab"><tr><th style="text-align:left;">Zona</th><th>Pts</th><th>Tiros</th><th></th></tr>${z.map((q, i) => `<tr><td><input data-zn="${i}" value="${esc(q.nombre)}"></td><td><input data-zp="${i}" type="number" min="1" max="4" value="${q.pts}" style="width:56px;"></td><td><input data-zt="${i}" type="number" min="1" max="50" value="${q.tiros}" style="width:64px;"></td><td><button class="boton borrar fina" data-zd="${i}">✕</button></td></tr>`).join("")}</table>
       <button class="boton fina gris" id="tiZAdd">+ Añadir zona</button></div>
@@ -2002,8 +2009,8 @@ function tiroEditor() {
   $("tiZon").onclick = async () => { if (ds.some(d => Object.keys(d.ra || {}).length || Object.keys(d.rb || {}).length) && !await confirmar("Cambiar las zonas borra los resultados ya apuntados en los duelos. ¿Seguir?")) return; s.zonas = tiZonasBase(); ds.forEach(d => { d.ra = {}; d.rb = {}; }); tiAuto(); re(true); };
   c.querySelectorAll("[data-jp]").forEach(b => b.onchange = () => { const j = jugadoras.find(x => String(x.id) === b.dataset.jp); s.part = (s.part || []).filter(p => p.id !== b.dataset.jp); if (b.checked) s.part.push({ id: b.dataset.jp, nombre: j.nombre }); tiAuto(); re(true); });
   $("tiDAdd").onclick = () => { ds.push({ id: "d" + Math.random().toString(36).slice(2, 7), a: "", b: "", ra: {}, rb: {} }); tiAuto(); re(); };
-  $("tiSort").onclick = async () => { if (ds.length && !await confirmar("Se sustituyen los duelos actuales por parejas nuevas, procurando que no repitan duelos ya jugados. ¿Seguir?")) return;
-    const ids = (s.part || []).map(p => p.id), r = tiParejas(ids, H); ds.length = 0;
+  $("tiSort").onclick = async () => { if (ds.length && !await confirmar("Se sustituyen los duelos SIN jugar por parejas nuevas. Los duelos que ya tienen resultados se conservan. ¿Seguir?")) return;
+    const jug = ds.filter(d => d.a && d.b && tiDuelo(z, d).jug), usados = new Set(jug.flatMap(d => [d.a, d.b])), ids = (s.part || []).map(p => p.id).filter(id => !usados.has(id)), r = tiParejas(ids, H); ds.length = 0; jug.forEach(d => ds.push(d));
     r.p.forEach(([a, b]) => ds.push({ id: "d" + Math.random().toString(36).slice(2, 7), a, b, ra: {}, rb: {} }));
     const rep = r.p.filter(([a, b]) => H[tiKey(a, b)]).length;
     tiAuto(); re(); avisar("avisoTiro", (rep ? rep + " pareja" + (rep === 1 ? "" : "s") + " ya se había" + (rep === 1 ? "" : "n") + " enfrentado (no se podía evitar). " : "Todas las parejas son nuevas. ") + (r.sobra ? "Sobra una jugadora sin pareja: " + tiNombre(s, r.sobra) : ""), "ok"); };
