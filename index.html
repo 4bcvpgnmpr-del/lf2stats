@@ -3676,7 +3676,7 @@ function clasificacionTableHtml(rows, cols) {
    y cuenta cuántas veces cada equipo gana el grupo o queda entre los 4 primeros.
    ============================================================ */
 function probSimular(partidos, equipos, opts) {
-  opts = opts || {}; const N = opts.n || 6000, TOP = opts.top || 4, SD = 12, CAMPO = 3;
+  opts = opts || {}; const N = opts.n || 8000, TOP = opts.top || 4, SD = 12, CAMPO = 3;
   const idx = {}; equipos.forEach((e, i) => { idx[e] = i; });
   const E = equipos.map(() => ({ v: 0, d: 0, pf: 0, pc: 0, j: 0 }));
   const faltan = [];
@@ -3692,12 +3692,17 @@ function probSimular(partidos, equipos, opts) {
   const n = equipos.length, primero = new Array(n).fill(0), top = new Array(n).fill(0), posSum = new Array(n).fill(0);
   for (let it = 0; it < N; it++) {
     const pts = E.map(e => 2 * e.v + e.d), vic = E.map(e => e.v), dif = E.map(e => e.pf - e.pc);
-    for (let k = 0; k < faltan.length; k++) { const [a, b] = faltan[k]; let m = Math.round(medias[k] + SD * gauss()); if (m === 0) m = medias[k] >= 0 ? 1 : -1;
+    /* el nivel real de cada equipo no se conoce del todo: en cada simulacion se mueve un poco (mas con pocos partidos) */
+    const nivel = net.map((x, i) => x + gauss() * 10 / Math.sqrt(E[i].j + 2));
+    for (let k = 0; k < faltan.length; k++) { const [a, b] = faltan[k]; let m = Math.round(nivel[a] - nivel[b] + CAMPO + SD * gauss()); if (m === 0) m = medias[k] >= 0 ? 1 : -1;
       if (m > 0) { pts[a] += 2; pts[b] += 1; vic[a]++; } else { pts[b] += 2; pts[a] += 1; vic[b]++; } dif[a] += m; dif[b] -= m; }
     const orden = equipos.map((_, i) => i).sort((x, y) => pts[y] - pts[x] || vic[y] - vic[x] || dif[y] - dif[x] || x - y);
     orden.forEach((t, pos) => { posSum[t] += pos + 1; if (pos === 0) primero[t]++; if (pos < TOP) top[t]++; });
   }
-  return equipos.map((nombre, i) => ({ nombre, j: E[i].j, v: E[i].v, d: E[i].d, pts: 2 * E[i].v + E[i].d, dif: E[i].pf - E[i].pc, primero: primero[i] / N, top: top[i] / N, pos: posSum[i] / N, faltan: faltan.filter(f => f[0] === i || f[1] === i).length }))
+  const nf = equipos.map((_, i) => faltan.filter(f => f[0] === i || f[1] === i).length);
+  const pt0 = E.map(e => 2 * e.v + e.d);
+  const imposible = (i, K) => equipos.filter((_, o) => o !== i && pt0[o] + nf[o] > pt0[i] + 2 * nf[i]).length >= K;
+  return equipos.map((nombre, i) => ({ nombre, posible1: !imposible(i, 1), posible4: !imposible(i, TOP), j: E[i].j, v: E[i].v, d: E[i].d, pts: 2 * E[i].v + E[i].d, dif: E[i].pf - E[i].pc, primero: primero[i] / N, top: top[i] / N, pos: posSum[i] / N, faltan: faltan.filter(f => f[0] === i || f[1] === i).length }))
     .sort((a, b) => b.pts - a.pts || b.dif - a.dif);
 }
 function probHtml(equiposGrupo) {
@@ -3710,11 +3715,11 @@ function probHtml(equiposGrupo) {
       const pl = parseSpanishNumber(cellText(r, "Pts_Local")), pv = parseSpanishNumber(cellText(r, "Pts_Visitante")); partidos.push({ l, v, pl, pv, jugado: cellText(r, "Jugado") === "Si" }); });
     const quedan = partidos.filter(p => !p.jugado).length; if (!partidos.length) return "";
     const R = probSimular(partidos, equiposGrupo.slice());
-    const pc = (x) => x >= 0.995 ? "100%" : x <= 0.005 ? "0%" : (x * 100 < 10 ? (x * 100).toFixed(1) : Math.round(x * 100)) + "%";
-    const barra = (x, col) => `<div style="display:flex;align-items:center;gap:6px;min-width:110px;"><div style="flex:1;height:8px;border-radius:4px;background:var(--wood-line,#ddd);overflow:hidden;"><div style="width:${Math.round(x * 100)}%;height:100%;background:${col};"></div></div><b style="min-width:42px;text-align:right;">${pc(x)}</b></div>`;
+    const pc = (x, posible) => x >= 0.995 ? (x >= 1 ? "100%" : "99%+") : x < 0.005 ? (posible ? "<1%" : "0%") : (x * 100 < 10 ? (x * 100).toFixed(1) : Math.round(x * 100)) + "%";
+    const barra = (x, col, posible) => `<div style="display:flex;align-items:center;gap:6px;min-width:110px;"><div style="flex:1;height:8px;border-radius:4px;background:var(--wood-line,#ddd);overflow:hidden;"><div style="width:${Math.round(x * 100)}%;height:100%;background:${col};"></div></div><b style="min-width:42px;text-align:right;">${pc(x, posible)}</b></div>`;
     return `<h3 class="section-title" style="font-size:1.05rem;margin:18px 0 4px;">🎲 Probabilidades</h3>
-      <p class="hint" style="margin:0 0 8px;">${quedan ? `Quedan ${quedan} partidos. ` : "No quedan partidos por jugar. "}Se simulan miles de veces según la diferencia de puntos de cada equipo y el factor campo. Es una estimación, no una certeza. Desempate simplificado (victorias y diferencia de puntos).</p>
-      <div class="table-scroll"><table><thead><tr><th style="text-align:left;">Equipo</th><th>V-D</th><th>Pos. media</th><th>Gana el grupo</th><th>Entre los 4 primeros</th></tr></thead><tbody>${R.map(t => `<tr><td style="text-align:left;"><b class="rank-name" data-team="${escapeAttr(t.nombre)}">${escudoImgHtml(t.nombre)}${escapeHtml(t.nombre)}</b></td><td>${t.v}-${t.d}</td><td>${t.pos.toFixed(1)}</td><td>${barra(t.primero, "#e8731a")}</td><td>${barra(t.top, "#1f7a5a")}</td></tr>`).join("")}</tbody></table></div>`;
+      <p class="hint" style="margin:0 0 8px;">${quedan ? `Quedan ${quedan} partidos. ` : "No quedan partidos por jugar. "}Se simulan miles de veces según la diferencia de puntos de cada equipo y el factor campo. Es una estimación, no una certeza. Un 0% solo sale si ya es matemáticamente imposible; si queda alguna opción, pone &lt;1%. Desempate simplificado (victorias y diferencia de puntos).</p>
+      <div class="table-scroll"><table><thead><tr><th style="text-align:left;">Equipo</th><th>V-D</th><th>Pos. media</th><th>Gana el grupo</th><th>Entre los 4 primeros</th></tr></thead><tbody>${R.map(t => `<tr><td style="text-align:left;"><b class="rank-name" data-team="${escapeAttr(t.nombre)}">${escudoImgHtml(t.nombre)}${escapeHtml(t.nombre)}</b></td><td>${t.v}-${t.d}</td><td>${t.pos.toFixed(1)}</td><td>${barra(t.primero, "#e8731a", t.posible1)}</td><td>${barra(t.top, "#1f7a5a", t.posible4)}</td></tr>`).join("")}</tbody></table></div>`;
   } catch (e) { console.warn("probabilidades", e); return ""; }
 }
 function renderClasificacion() {
@@ -5986,10 +5991,15 @@ function showJugadoraDetail(playerName) {
     }
     if (!found) return `<div class="rank-row"><div class="rank-name">${escapeHtml(label)}</div><div class="rank-value nd">N/D</div></div>`;
     const c = pctCellOf(found);
-    const tot = found["Tot"] ? found["Tot"].display.replace(/\s/g, "") : "?";
+    let tot = found["Tot"] ? found["Tot"].display.replace(/\s/g, "") : "";
+    let calcMarca = "";
+    /* La FEB a veces da el porcentaje sin los tiros: se completan con los cuadros de cada partido */
+    if (!tot && tirosPartidos && campos && tirosPartidos[campos[1]]) { tot = tirosPartidos[campos[0]] + "/" + tirosPartidos[campos[1]]; calcMarca = `<span class="calc" title="Calculado sumando sus partidos">*</span>`; }
     const pgA = shotPerGameCell(found, "made"), pgI = shotPerGameCell(found, "att");
     const perGame = (pgA && pgI) ? ` <span class="hint">(${pgA.display}/${pgI.display} por partido)</span>` : "";
-    return `<div class="rank-row"><div class="rank-name">${escapeHtml(label)}</div><div class="rank-value">${escapeHtml(tot)} · ${c ? escapeHtml(c.display) + "%" : "?"}${perGame}</div></div>`;
+    const pctTxt = c ? escapeHtml(c.display) + "%" : "";
+    const valorTxt = tot && pctTxt ? escapeHtml(tot) + " · " + pctTxt : (tot ? escapeHtml(tot) : (pctTxt || "N/D"));
+    return `<div class="rank-row"><div class="rank-name">${escapeHtml(label)}</div><div class="rank-value${valorTxt === "N/D" ? " nd" : ""}">${valorTxt}${calcMarca}${perGame}</div></div>`;
   };
 
   document.getElementById("jugadoraDetailContent").innerHTML = `
