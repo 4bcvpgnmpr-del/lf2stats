@@ -5954,6 +5954,19 @@ function parejasJugadoraHtml(nombre, equipo) {
       <td class="${x.d40 > 0 ? "bueno" : (x.d40 < 0 ? "malo" : "")}"><b>${x.d40 > 0 ? "+" : ""}${f1(x.d40)}</b></td></tr>`).join("")}</tbody></table></div>
     <p class="hint">Las 8 compañeras con más minutos en pista con ella. Las filas más claras tienen menos de 60 minutos juntas: la muestra es pequeña.</p>`;
 }
+/* Radar (radar.js): percentil de una jugadora en la liga en 6 apartados */
+const RADAR_EJES = [["PTS", null], ["REB", "Rebotes_Totales"], ["AST", "Asistencias"], ["ROB", "Robos"], ["TAP", "Tapones_Favor"], ["VAL", "Valoracion"]];
+function radarPerfil(nombre) {
+  const fila = jugadoras.rows.find(r => r["Jugador"] && r["Jugador"].display === nombre); if (!fila) return null;
+  const vals = [], etq = [];
+  RADAR_EJES.forEach(([, key]) => {
+    const fuente = key ? (rankingExtra[key] && rankingExtra[key].rows) : jugadoras.rows;
+    const lista = (fuente || []).filter(r => mediaOf(r) && mediaOf(r).numeric !== null).sort((a, b) => mediaOf(b).numeric - mediaOf(a).numeric);
+    const i = lista.findIndex(r => r["Jugador"] && r["Jugador"].display === nombre);
+    if (i < 0 || !lista.length) { vals.push(0); etq.push("—"); } else { vals.push(Math.round((1 - i / lista.length) * 100)); etq.push(mediaOf(lista[i]).display); }
+  });
+  return { vals, etq };
+}
 function showJugadoraDetail(playerName) {
   if (JUG_VISTA !== playerName) JUGF = { casa: "", res: "" };
   JUG_VISTA = playerName;
@@ -6054,7 +6067,7 @@ function showJugadoraDetail(playerName) {
   };
 
   document.getElementById("jugadoraDetailContent").innerHTML = `
-    <div style="margin:0 0 10px;"><button class="btn-partido" id="btnInformeJug" style="background:#14181c;">📄 Informe PDF</button>${window.TarjetaJug ? ` <button class="btn-partido" id="btnTarjetaJug" style="background:#e8590c;">🃏 Tarjeta</button>` : ""}</div>
+    <div style="margin:0 0 10px;"><button class="btn-partido" id="btnInformeJug" style="background:#14181c;">📄 Informe PDF</button>${window.TarjetaJug ? ` <button class="btn-partido" id="btnTarjetaJug" style="background:#e8590c;">🃏 Tarjeta</button>` : ""}${window.Radar ? ` <button class="btn-partido" id="btnRadarJug" style="background:#2b6cb0;">🕸 Radar</button>` : ""}</div>
     <div id="vidsJug" style="margin:0 0 12px;"></div>
     ${cabeceraJugadoraHtml(playerName, row, url)}
     ${(() => { try { return lecturaRapidaHtml(row); } catch (e) { return ""; } })()}
@@ -6157,6 +6170,11 @@ function showJugadoraDetail(playerName) {
     </div>
   `;
   { const bj = document.getElementById("btnInformeJug"); if (bj) bj.addEventListener("click", () => abrirInformeVisualJugadora(playerName)); }
+  { const br = document.getElementById("btnRadarJug"); if (br) br.addEventListener("click", () => {
+      const nombres = jugadoras.rows.map(r => r["Jugador"] && r["Jugador"].display).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
+      const ser = (n, col) => { const x = radarPerfil(n); return x ? { nombre: n, color: col, vals: x.vals, etq: x.etq } : null; };
+      window.Radar.abrir({ titulo: "Radar · " + playerName, ejes: RADAR_EJES.map(e => e[0]), series: [ser(playerName, "#ff8a3d")].filter(Boolean), nombres, elegir: (n) => ser(n, "#37c8ff") });
+    }); }
   { const bt = document.getElementById("btnTarjetaJug"); if (bt) bt.addEventListener("click", () => {
       const med = (f) => { const m = f ? mediaOf(f) : null; return m && m.display ? m.display : "N/D"; };
       const eqN = row["Equipo"] ? row["Equipo"].display : "", n = sorted.length;
@@ -18859,5 +18877,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 <script src="cancha3d.js"></script>
 <script src="carrera.js"></script>
 <script src="tarjeta.js"></script>
+<script src="radar.js"></script>
 </body>
 </html>
