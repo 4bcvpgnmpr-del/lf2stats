@@ -1015,6 +1015,7 @@ async function cargarTodo() {
     if (j && j.length) { kv.put("partido_jugadas", j); const em = sfEmail(); if (em) kv.put("partido_jugadas@" + em, j); }
   }
   contadores();
+  if (!OFFLINE) traerMiEquipo();
 }
 function contadores() {
   const c = { jugadas: D.jugadas.length, playbooks: D.playbooks.length, ejercicios: D.ejercicios.length, planes: D.planes.length, video: D.archivos.filter(a => a.tipo === "video").length, imagen: D.archivos.filter(a => a.tipo === "imagen").length, audio: D.archivos.filter(a => a.tipo === "audio").length };
@@ -4492,6 +4493,22 @@ const calNorm = (n) => String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").
 const calMismo = (a, b) => { const x = calNorm(a), y = calNorm(b); return !!x && !!y && (x === y || x.startsWith(y) || y.startsWith(x)); };
 let SIN_STATS = false; /* cuenta sin Estadísticas: no usa los equipos de la liga */
 const calMiEq = () => { if (SIN_STATS) return ""; try { return localStorage.getItem(LSK("lf2_mi_equipo")) || ""; } catch (e) { return ""; } };
+/* El equipo elegido en Estadísticas se guarda en la nube (scout_nube); aquí se trae para que el móvil y la tablet usen el mismo.
+   Solo se adopta si cambió en la nube desde la última vez, para no pisar lo que elijas en este aparato. */
+async function traerMiEquipo() {
+  if (SIN_STATS || OFFLINE || !nube) return;
+  try {
+    const em = String(MI_EMAIL || "").toLowerCase() || (typeof sfEmail === "function" ? sfEmail() : ""); if (!em) return;
+    let eq = "";
+    try { const r = await nube.from("scout_nube").select("datos").eq("id", em).maybeSingle(); const m = r && r.data && r.data.datos && r.data.datos.miEquipo; eq = (m && m.lf2) || ""; } catch (e) { /* sin esa tabla */ }
+    if (!eq) { try { const a = await nube.from("ajustes").select("valor").eq("clave", "mi_equipo").limit(1); eq = (a && a.data && a.data[0] && a.data[0].valor) || ""; } catch (e) { /* nada */ } }
+    if (!eq) return;
+    const kL = LSK("lf2_mi_equipo"), kM = LSK("lf2_mi_equipo_nube"), local = localStorage.getItem(kL) || "", visto = localStorage.getItem(kM) || "";
+    if (eq === visto && local) return;
+    localStorage.setItem(kM, eq);
+    if (local !== eq) { localStorage.setItem(kL, eq); if (seccion === "calendario" && typeof calPintar === "function" && !document.querySelector(".ventana, .ov.ver")) { try { calPintar(); } catch (e) { /* nada */ } } }
+  } catch (e) { /* sin red o sin permiso: se queda lo que hay */ }
+}
 function calHoja(pestana) {
   return new Promise((res, rej) => {
     const cb = "__calCb" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), s = document.createElement("script");
@@ -4873,7 +4890,8 @@ function calElegirEquipo() {
     ${lista.length ? "" : '<p class="peq">No se pudo leer la lista de equipos todavía. Cierra y vuelve a probar en unos segundos.</p>'}
     <div class="pie-m"><button class="gris" id="ceqX">Cancelar</button><button class="naranja" id="ceqG">Guardar</button></div>`);
   $("ceqX").onclick = cerrarVentana;
-  $("ceqG").onclick = () => { try { localStorage.setItem(LSK("lf2_mi_equipo"), $("ceqS").value); } catch (e) { /* nada */ } cerrarVentana(); calPintar(); };
+  $("ceqG").onclick = () => { try { localStorage.setItem(LSK("lf2_mi_equipo"), $("ceqS").value); } catch (e) { /* nada */ }
+    try { if (nube && !OFFLINE && $("ceqS").value) nube.from("ajustes").upsert({ clave: "mi_equipo", valor: $("ceqS").value, actualizado: new Date().toISOString() }).then(() => {}, () => {}); } catch (e) { /* nada */ } cerrarVentana(); calPintar(); };
 }
 function calIcs() {
   const ev = calEventos(), z = (s) => String(s || "").replace(/[\;,]/g, (c) => "\\" + c).replace(/\n/g, "\\n");
