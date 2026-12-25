@@ -13432,7 +13432,35 @@ function jugadorasDestacadas(teamName, cuantas) {
     .slice(0, cuantas || 5);
 }
 
+/* Presentación del quinteto (quinteto.js) */
+function quintetoCandidatas(nombreEq) {
+  const out = [], mapa = jugadorasDelEquipo(nombreEq), minNum = (t) => { const x = String(t || ""); if (/:/.test(x)) { const [m, sg] = x.split(":"); return (+m || 0) + (+sg || 0) / 60; } const v = parseSpanishNumber(x); return v === null ? 0 : v; };
+  mapa.forEach((nom) => {
+    const row = jugadoras.rows.find(r => r["Jugador"] && r["Jugador"].display === nom);
+    const g = (key) => { const d = rankingExtra[key], f = d && d.rows && d.rows.find(r => r["Jugador"] && r["Jugador"].display === nom), m = f && mediaOf(f); return m && m.display ? m.display : "–"; };
+    const pts = row && mediaOf(row) && mediaOf(row).display ? mediaOf(row).display : "–", mn = g("Minutos_Jugados");
+    let dors = ""; try { dors = dorsalDe(nom, nombreEq) || ""; } catch (e) { dors = ""; }
+    out.push({ nombre: nom, dorsal: dors, foto: fotoJugadora(nom, nombreEq, row && row["FotoURL"] ? row["FotoURL"].display : ""), min: mn === "–" ? "" : mn + " min", _m: minNum(mn),
+      stats: [{ l: "PTS", v: pts }, { l: "REB", v: g("Rebotes_Totales") }, { l: "AST", v: g("Asistencias") }, { l: "ROB", v: g("Robos") }] });
+  });
+  return out.sort((a, b) => b._m - a._m);
+}
+function abrirQuinteto() {
+  if (!window.Quinteto || !miEquipo) return;
+  const nombre = equipoOficial(miEquipo), sig = (partidosDeEquipo(nombre).find(p => !p.jugado) || {}).rival || "";
+  window.Quinteto.abrir({ equipo: nombre, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(nombre) : "") || "", rival: sig, candidatas: quintetoCandidatas(nombre) });
+}
 function renderMiEquipo() {
+  renderMiEquipo0();
+  try {
+    const box = document.getElementById("miEquipoContent");
+    if (box && window.Quinteto && miEquipo && !box.querySelector(".elige-equipos") && !document.getElementById("btnQuinteto")) {
+      box.insertAdjacentHTML("afterbegin", `<div style="margin:0 0 12px;"><button id="btnQuinteto" style="background:#e8590c;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:700;cursor:pointer;">🏀 Presentar el quinteto</button></div>`);
+      document.getElementById("btnQuinteto").addEventListener("click", abrirQuinteto);
+    }
+  } catch (e) { /* sin botón */ }
+}
+function renderMiEquipo0() {
   pintarTarjetaEquipo();
   const box = document.getElementById("miEquipoContent");
   if (!box) return;
@@ -18880,5 +18908,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 <script src="carrera.js"></script>
 <script src="tarjeta.js"></script>
 <script src="radar.js"></script>
+<script src="quinteto.js"></script>
 </body>
 </html>
