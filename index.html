@@ -2011,6 +2011,49 @@ body.rol-ayudante #btnPdfPagina{display:inline-block;}
 .brillo tbody tr:nth-child(7){animation-delay:.47s}.brillo tbody tr:nth-child(8){animation-delay:.54s}.brillo tbody tr:nth-child(n+9){animation-delay:.6s}
 .brillo tbody tr.top4-brillo{animation:brilloEntra .5s ease-out both,brilloPulso 2.6s ease-in-out 1s infinite;}
 @media (prefers-reduced-motion:reduce){.brillo tbody tr,.brillo tbody tr.top4-brillo,.brillo .table-scroll::after{animation:none !important;}}
+
+/* Fichajes: vista ordenada (tarjeta corta, filtros, tablero) */
+.fx-barra{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px;}
+.fx-fila{display:flex;gap:6px;align-items:center;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;}
+.fx-fila>b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);flex:0 0 auto;min-width:70px;}
+.fx-chip{flex:0 0 auto;border:1.5px solid var(--wood-line);background:var(--white);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.fx-chip .n{background:rgba(0,0,0,.08);border-radius:999px;padding:0 7px;font-size:12px;}
+.fx-chip.on{background:var(--ink);color:#fff;border-color:var(--ink);} .fx-chip.on .n{background:rgba(255,255,255,.25);}
+.fx-chip .pt{width:9px;height:9px;border-radius:50%;display:inline-block;}
+.fx-vistas{display:inline-flex;border:1.5px solid var(--wood-line);border-radius:10px;overflow:hidden;background:var(--white);}
+.fx-vistas button{border:0;background:transparent;padding:7px 13px;font-weight:700;cursor:pointer;color:var(--ink);}
+.fx-vistas button.on{background:var(--orange);color:#fff;}
+.fx-cab{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.fx-add{border:1.5px dashed var(--wood-line);border-radius:10px;padding:6px 12px;margin:10px 0;background:var(--white);}
+.fx-add>summary{cursor:pointer;font-weight:800;color:var(--orange-dark);padding:4px 0;}
+.fx-lista{display:flex;flex-direction:column;gap:8px;}
+details.fx{border:1.5px solid var(--wood-line);border-left:5px solid var(--pc,#c9741a);border-radius:12px;background:var(--white);}
+details.fx[open]{box-shadow:0 4px 18px rgba(0,0,0,.08);}
+details.fx>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:48px 1fr auto 22px;gap:10px;align-items:center;padding:8px 12px 8px 10px;}
+details.fx>summary::-webkit-details-marker{display:none;}
+.fx-foto{width:48px;height:60px;border-radius:8px;object-fit:cover;object-position:top;background:var(--suave);display:flex;align-items:center;justify-content:center;font-weight:900;color:var(--ink-soft);}
+.fx-nom{font-weight:800;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.fx-sub{font-size:12.5px;color:var(--ink-soft);display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:2px;}
+.fx-meta{display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;}
+.fx-num{display:grid;grid-template-columns:repeat(4,38px);gap:4px;text-align:center;}
+.fx-num div{background:var(--suave);border-radius:7px;padding:3px 0;line-height:1.1;} .fx-num b{display:block;font-size:14px;} .fx-num span{font-size:9.5px;color:var(--ink-soft);font-weight:700;}
+.fx-flecha{color:var(--ink-soft);transition:transform .2s;} details.fx[open] .fx-flecha{transform:rotate(180deg);}
+.fx-pri{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;border-radius:999px;padding:1px 9px;}
+.fx-camb{font-size:11.5px;font-weight:800;color:#b7791f;background:#fff4d6;border-radius:999px;padding:1px 8px;}
+details.fx .tarjeta-fichaje{border:0;border-top:1px solid var(--wood-line);border-radius:0 0 12px 12px;padding:12px 14px 14px;}
+@media (max-width:640px){details.fx>summary{grid-template-columns:44px 1fr 22px;} .fx-flecha{grid-column:3;grid-row:1;} .fx-num{grid-column:1 / -1;grid-row:2;grid-template-columns:repeat(4,1fr);}}
+details.fx .tarjeta-fichaje .p-cab>img.foto, details.fx .tarjeta-fichaje .p-cab>.p-sinfoto, details.fx .tarjeta-fichaje .fc-equipo{display:none;}
+.fx-tablero{display:flex;gap:10px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity;align-items:flex-start;}
+.fx-col{flex:0 0 250px;scroll-snap-align:start;background:var(--suave);border-radius:12px;padding:8px;border-top:4px solid var(--cc,#6b7280);}
+.fx-col>h4{margin:2px 4px 8px;font-size:13px;display:flex;justify-content:space-between;align-items:center;}
+.fx-col>h4 .n{background:var(--white);border-radius:999px;padding:0 8px;font-size:12px;}
+.fx-mini{background:var(--white);border:1px solid var(--wood-line);border-left:4px solid var(--pc,#c9741a);border-radius:10px;padding:8px;margin-bottom:8px;}
+.fx-mini .t{display:flex;gap:8px;align-items:center;} .fx-mini .fx-foto{width:36px;height:46px;font-size:12px;flex:0 0 auto;}
+.fx-mini .nm{font-weight:800;font-size:13.5px;line-height:1.15;cursor:pointer;} .fx-mini .eq{font-size:11.5px;color:var(--ink-soft);}
+.fx-mini .nums{display:flex;gap:8px;font-size:12px;margin:6px 0;color:var(--ink-soft);} .fx-mini .nums b{color:var(--ink);}
+.fx-mini .acc{display:flex;gap:6px;} .fx-mini .acc button{flex:1;border:1px solid var(--wood-line);background:var(--white);border-radius:8px;padding:5px 0;font-weight:800;cursor:pointer;}
+.fx-mini .acc button:disabled{opacity:.3;cursor:default;} .fx-mini .acc .ver{flex:2;background:var(--suave);}
+.fx-vacio{font-size:12px;color:var(--ink-soft);text-align:center;padding:10px 0;}
 </style>
 <style id="sfTemaCss">
 html.oscuro{filter:invert(1) hue-rotate(180deg);background:#fff}
@@ -12356,6 +12399,54 @@ function metricasFich(item) {
   MAN_CAMPOS.forEach(([k]) => { if (man[k] != null && man[k] !== "") { o[k] = +man[k]; hay = true; } });
   return hay ? o : null;
 }
+
+/* ---- Fichajes: vista ordenada ---- */
+const COLOR_PRIO = { "Alta": "#b3261e", "Media": "#c9741a", "Baja": "#6b7280" };
+const prioDe = (i) => PRIORIDADES.includes(i.prioridad) ? i.prioridad : "Media";
+const chapaPrio = (i) => `<span class="fx-pri" style="background:${COLOR_PRIO[prioDe(i)]}1a;color:${COLOR_PRIO[prioDe(i)]};border:1px solid ${COLOR_PRIO[prioDe(i)]}55;">● ${prioDe(i)}</span>`;
+let vistaFich = (() => { try { return localStorage.getItem(LSK("lf2_fich_vista")) || "tarjetas"; } catch (e) { return "tarjetas"; } })();
+if (!["tarjetas", "estado", "tabla"].includes(vistaFich)) vistaFich = "tarjetas";
+const abiertosFich = new Set();
+function fotoFichaje(item) {
+  const st = estadisticasJugadora(item.nombre, item.equipo);
+  return st && st.foto ? `<img class="fx-foto" src="${escapeAttr(st.foto)}" alt="" onerror="this.outerHTML='<div class=&quot;fx-foto&quot;>${escapeAttr(item.nombre.slice(0, 2).toUpperCase())}</div>'">`
+    : `<div class="fx-foto">${escapeHtml(item.nombre.slice(0, 2).toUpperCase())}</div>`;
+}
+function numerosFich(m, n) {
+  const k = [["PTS", "PTS"], ["REB", "REB"], ["AST", "AST"], ["VAL", "VAL"]].slice(0, n || 4);
+  return k.map(([c, t]) => `<div><b>${m && m[c] != null ? fmtNum(m[c]) : "-"}</b><span>${t}</span></div>`).join("");
+}
+function compactaFichaje(item, liga) {
+  const clave = claveFichaje(item.nombre, item.equipo), m = metricasFich(item), c = cambiosFich(item, m);
+  const hayCamb = c && c.cs.length;
+  return `<details class="fx" data-fx="${escapeAttr(clave)}" style="--pc:${COLOR_PRIO[prioDe(item)]};${estFich(item) === "Descartada" ? "opacity:.65;" : ""}" ${abiertosFich.has(clave) ? "open" : ""}>
+    <summary>${fotoFichaje(item)}
+      <div style="min-width:0;"><div class="fx-nom">${escapeHtml(item.nombre)}</div>
+        <div class="fx-sub">${escudoImgHtml(item.equipo, 14)}<span>${escapeHtml(item.equipo)}${item.liga ? " · " + escapeHtml(item.liga) : ""}</span></div>
+        <div class="fx-meta">${chapaEstado(item)}${chapaPrio(item)}${item.puesto ? `<span class="fc-tag" style="font-size:11.5px;">${escapeHtml(item.puesto)}</span>` : ""}${hayCamb ? `<span class="fx-camb">🔔 cambios</span>` : ""}</div></div>
+      <div class="fx-num">${numerosFich(m)}</div><span class="fx-flecha">▾</span>
+    </summary>${tarjetaFichaje(item, liga)}</details>`;
+}
+function miniFichaje(item) {
+  const clave = claveFichaje(item.nombre, item.equipo), m = metricasFich(item), e = ESTADOS.indexOf(estFich(item));
+  return `<div class="fx-mini" data-clave="${escapeAttr(clave)}" style="--pc:${COLOR_PRIO[prioDe(item)]};">
+    <div class="t">${fotoFichaje(item)}<div style="min-width:0;"><div class="nm fx-ir" title="Ver ficha completa">${escapeHtml(item.nombre)}</div><div class="eq">${escapeHtml(item.equipo)}</div></div></div>
+    <div style="margin:5px 0 0;">${chapaPrio(item)}</div>
+    <div class="nums">${[["PTS", "PTS"], ["REB", "REB"], ["AST", "AST"], ["VAL", "VAL"]].map(([c, t]) => `<span><b>${m && m[c] != null ? fmtNum(m[c]) : "-"}</b> ${t}</span>`).join("")}</div>
+    <div class="acc"><button class="fx-mover" data-d="-1" ${e <= 0 ? "disabled" : ""} title="Pasar a «${ESTADOS[e - 1] || ""}»">◀</button><button class="ver fx-ir">Ver ficha</button><button class="fx-mover" data-d="1" ${e >= ESTADOS.length - 1 ? "disabled" : ""} title="Pasar a «${ESTADOS[e + 1] || ""}»">▶</button></div></div>`;
+}
+function filtrosChipsFichajes(lista) {
+  const cuenta = (fn) => { const o = {}; lista.forEach(i => { const k = fn(i); if (k) o[k] = (o[k] || 0) + 1; }); return o; };
+  const ce = cuenta(estFich), cp = cuenta(i => i.puesto), co = cuenta(i => claseOrigen(i.pais));
+  const chip = (campo, valor, texto, n, extra) => `<button class="fx-chip ${filtrosFichajes[campo] === valor ? "on" : ""}" data-f="${campo}" data-v="${escapeAttr(valor)}">${extra || ""}${escapeHtml(texto)}<span class="n">${n}</span></button>`;
+  const fila = (tit, campo, opciones, cc, color) => `<div class="fx-fila"><b>${tit}</b>${chip(campo, "", "Todas", lista.length)}${opciones.filter(o => cc[o]).map(o => chip(campo, o, o, cc[o], color ? `<i class="pt" style="background:${color[o]}"></i>` : "")).join("")}</div>`;
+  const pu = PUESTOS.filter(p => p !== "Sin indicar");
+  const valores = (campo) => [...new Set(lista.map(i => (i[campo] || "").trim()).filter(Boolean))].sort();
+  const selector = (id, etiqueta, opciones, actual) => `<label class="hint">${etiqueta}<select id="${id}"><option value="">Todas</option>${opciones.map(o => `<option ${o === actual ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
+  return `<div class="fx-barra">${fila("Estado", "estado", ESTADOS, ce, COLOR_ESTADO)}${pu.some(p => cp[p]) ? fila("Puesto", "puesto", pu, cp) : ""}${Object.keys(co).length ? fila("Procedencia", "origen", ORIGENES, co) : ""}
+    <details class="fx-mas"><summary class="hint" style="cursor:pointer;">Más filtros (nacionalidad, liga)</summary><div class="filtros-q" style="margin-top:6px;">${selector("filtroPais", "Nacionalidad", valores("pais"), filtrosFichajes.pais)}${selector("filtroLiga", "Liga", valores("liga"), filtrosFichajes.liga)}</div></details></div>`;
+}
+
 function tarjetaFichaje(item, liga) {
   const fila = filaJugadoraPorNombre(item.nombre, item.equipo);
   const st = estadisticasJugadora(item.nombre, item.equipo);
@@ -12488,21 +12579,32 @@ function renderFichajes() {
         <td>${escapeHtml(x.item.pais || "-")}</td>
         <td>${chapaOrigen(x.item.pais) || "-"}</td>
         <td>${chapaEstado(x.item)}</td>
-        <td>${escapeHtml(x.item.prioridad || "Media")}</td>
+        <td>${chapaPrio(x.item)}</td>
         ${cols.map(c => `<td>${x.m[c[0]] === null || x.m[c[0]] === undefined ? "-" : fmtNum(x.m[c[0]])}</td>`).join("")}
       </tr>`).join("")}</tbody></table></div>` : "";
 
-  box.innerHTML = `<div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><h2 class="section-title" style="margin:0;">Fichajes · ${visibles.length} de ${lista.length} jugadora${lista.length === 1 ? "" : "s"}</h2><button class="btn-partido" id="btnPdfFich" style="background:#5b3fd1;">📄 Informe PDF</button></div>
-      <p class="hint" style="margin-top:-6px;">Tu lista de candidatas, con sus numeros de esta temporada y tus notas.
-      Se guarda en este navegador y entra en la copia de seguridad del scouting.</p>
-      ${(() => { const A = avisosFichajes(visibles); return A.length ? `<div style="margin:10px 0;padding:12px 14px;border-radius:12px;background:#fff7e6;border:1.5px solid #f3d9a4;"><b>🔔 ${A.length} fichaje${A.length === 1 ? " ha" : "s han"} cambiado desde la última vez que lo revisaste</b>
+  const avisosHtml = (() => { const A = avisosFichajes(visibles); return A.length ? `<div style="margin:10px 0;padding:12px 14px;border-radius:12px;background:#fff7e6;border:1.5px solid #f3d9a4;"><b>🔔 ${A.length} fichaje${A.length === 1 ? " ha" : "s han"} cambiado desde la última vez que lo revisaste</b>
         <ul style="margin:6px 0 8px 18px;font-size:14px;line-height:1.5;">${A.map(x => `<li><b>${escapeHtml(x.i.nombre)}</b> · +${x.c.dPJ} partido${x.c.dPJ === 1 ? "" : "s"}: ${x.c.cs.map(c => `<span style="color:${c.d > 0 ? "#0a7d4f" : "#b3261e"};font-weight:700;">${c.k} ${c.d > 0 ? "▲" : "▼"} ${c.d > 0 ? "+" : ""}${fmtNum(c.d)}</span>`).join(" · ")}</li>`).join("")}</ul>
-        <button class="btn-partido" id="btnVistoTodo" style="background:var(--ink);">✓ Marcar todo como visto</button></div>` : ""; })()}
-      ${buscadorFichajesHtml()}
-      ${tabla ? `<h4 class="kpi-grupo">Comparativa</h4>${tabla}` : ""}
-    </div>
-    <div class="perfiles-plantilla" style="margin-top:16px;">${visibles.map(i => tarjetaFichaje(i, liga)).join("")}</div>`;
+        <button class="btn-partido" id="btnVistoTodo" style="background:var(--ink);">✓ Marcar todo como visto</button></div>` : ""; })();
+  let cuerpo = "";
+  if (!visibles.length) cuerpo = `<p class="hint" style="padding:14px 0;">Ninguna jugadora con estos filtros. Pulsa «Todas» en cada fila para quitarlos.</p>`;
+  else if (vistaFich === "tabla") cuerpo = tabla ? `<h4 class="kpi-grupo">Comparativa</h4>${tabla}` : `<p class="hint">Todavía no hay números para comparar.</p>`;
+  else if (vistaFich === "estado") cuerpo = `<div class="fx-tablero">${ESTADOS.map(est => { const col = visibles.filter(i => estFich(i) === est);
+      return `<div class="fx-col" style="--cc:${COLOR_ESTADO[est]};"><h4><span style="color:${COLOR_ESTADO[est]};">${est}</span><span class="n">${col.length}</span></h4>${col.length ? col.map(miniFichaje).join("") : `<div class="fx-vacio">Nadie aquí</div>`}</div>`; }).join("")}</div>`;
+  else cuerpo = `<div class="fx-lista">${visibles.map(i => compactaFichaje(i, liga)).join("")}</div>`;
+
+  box.innerHTML = `<div class="panel">
+      <div class="fx-cab"><h2 class="section-title" style="margin:0;">Fichajes · ${visibles.length} de ${lista.length} jugadora${lista.length === 1 ? "" : "s"}</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="fx-vistas" role="group" aria-label="Forma de ver la lista">${[["tarjetas", "Tarjetas"], ["estado", "Por estado"], ["tabla", "Tabla"]].map(([k, t]) => `<button data-vista="${k}" class="${vistaFich === k ? "on" : ""}" aria-pressed="${vistaFich === k}">${t}</button>`).join("")}</div>
+          <button class="btn-partido" id="btnPdfFich" style="background:#5b3fd1;">📄 Informe PDF</button></div></div>
+      <p class="hint" style="margin:6px 0 0;">Tu lista de candidatas, con sus números de esta temporada y tus notas. Se guarda en este navegador y entra en la copia de seguridad del scouting.</p>
+      ${estadoNubeHtml()}
+      ${avisosHtml}
+      ${filtrosChipsFichajes(lista)}
+      ${cuerpo}
+      <details class="fx-add"><summary>＋ Añadir jugadora</summary>${buscadorFichajesHtml(true)}</details>
+    </div>`;
   wireFichajes();
   wireRankClicks(box);
   cargarVideosFichajes(box);
@@ -12857,14 +12959,14 @@ function wireBuscadorFichajes(box) {
   if (busquedaFich.ver && Object.keys(busquedaFich.p).length) ejecutarBusquedaFichajes(box);
 }
 
-function buscadorFichajesHtml() {
+function buscadorFichajesHtml(sinNube) {
   const lista = Object.values(listaFichajes());
   const valores = (campo) => [...new Set(lista.map(i => (i[campo] || "").trim()).filter(Boolean))].sort();
   const selector = (id, etiqueta, opciones, actual) => `<label class="hint">${etiqueta}
       <select id="${id}"><option value="">Todas</option>
         ${opciones.map(o => `<option ${o === actual ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
 
-  return `${estadoNubeHtml()}<div class="toolbar" style="margin-top:12px;">
+  return `${sinNube ? "" : estadoNubeHtml()}<div class="toolbar" style="margin-top:12px;">
       <input type="text" id="buscarFichaje" placeholder="Buscar una jugadora de esta liga para anadirla...">
       <button class="btn-partido" id="btnOtraLiga" style="background:var(--ink);">+ Jugadora de otra liga</button>
     </div>
@@ -12883,13 +12985,6 @@ function buscadorFichajesHtml() {
       <button class="btn-partido" id="ol-guardar">Anadir a la lista</button>
       <p class="hint">De las jugadoras de fuera no hay estadisticas: se guardan tus datos y tus notas.</p>
     </div>
-    ${lista.length ? `<div class="filtros-q" style="margin-top:12px;">
-      ${selector("filtroPuesto", "Puesto", valores("puesto"), filtrosFichajes.puesto)}
-      ${selector("filtroPais", "Nacionalidad", valores("pais"), filtrosFichajes.pais)}
-      ${selector("filtroLiga", "Liga", valores("liga"), filtrosFichajes.liga)}
-      ${selector("filtroOrigen", "Procedencia", ORIGENES, filtrosFichajes.origen)}
-      ${selector("filtroEstado", "Estado", ESTADOS, filtrosFichajes.estado)}
-    </div>` : ""}
     ${panelBuscarFichajes()}`;
 }
 
@@ -12897,6 +12992,15 @@ function wireFichajes() {
   const box = document.getElementById("fichajesContent");
   if (!box) return;
   wireBuscadorFichajes(box);
+  box.querySelectorAll("[data-vista]").forEach(b => b.addEventListener("click", () => { vistaFich = b.getAttribute("data-vista"); try { localStorage.setItem(LSK("lf2_fich_vista"), vistaFich); } catch (e) { /* sin guardar */ } renderFichajes(); }));
+  box.querySelectorAll(".fx-chip").forEach(b => b.addEventListener("click", () => { filtrosFichajes[b.getAttribute("data-f")] = b.getAttribute("data-v"); renderFichajes(); }));
+  box.querySelectorAll("details.fx").forEach(d => d.addEventListener("toggle", () => { const k = d.getAttribute("data-fx"); if (d.open) abiertosFich.add(k); else abiertosFich.delete(k); }));
+  box.querySelectorAll(".fx-mini").forEach(m => {
+    const clave = m.getAttribute("data-clave");
+    m.querySelectorAll(".fx-ir").forEach(b => b.addEventListener("click", () => { abiertosFich.add(clave); vistaFich = "tarjetas"; try { localStorage.setItem(LSK("lf2_fich_vista"), vistaFich); } catch (e) { /* sin guardar */ } renderFichajes();
+      const d = document.querySelector('details.fx[data-fx="' + (window.CSS && CSS.escape ? CSS.escape(clave) : clave) + '"]'); if (d && d.scrollIntoView) d.scrollIntoView({ block: "start" }); }));
+    m.querySelectorAll(".fx-mover").forEach(b => b.addEventListener("click", () => { const it = listaFichajes()[clave]; if (!it) return; const e = ESTADOS.indexOf(estFich(it)) + (+b.getAttribute("data-d")); if (e < 0 || e >= ESTADOS.length) return; it.estado = ESTADOS[e]; scoutGuardar(); renderFichajes(); }));
+  });
   const pdf = box.querySelector("#btnPdfFich"); if (pdf) pdf.addEventListener("click", () => imprimirFichajes(window._fichVisibles));
   const vt = box.querySelector("#btnVistoTodo");
   if (vt) vt.addEventListener("click", () => { Object.values(listaFichajes()).forEach(i => { const f = filaJugadoraPorNombre(i.nombre, i.equipo); if (f) i.snap = snapDe(metricasJugadora(f)); }); scoutGuardar(); renderFichajes(); });
