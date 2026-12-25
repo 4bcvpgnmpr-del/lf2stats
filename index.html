@@ -3742,10 +3742,12 @@ function renderClasificacion() {
         const rows = clasificacion.rows.filter(r => (r["Grupo"] ? r["Grupo"].display : "") === g);
         html += `<h2 class="section-title">${g ? "Grupo " + escapeHtml(g) : "Clasificacion"}</h2>`;
         html += clasificacionTableHtml(rows, cols);
+        html += botonCarreraHtml(rows.map(r => cellText(r, "Equipo")).filter(Boolean), g ? "Grupo " + g : "Clasificación");
         html += probHtml(rows.map(r => cellText(r, "Equipo")).filter(Boolean));
       });
     } else {
       html += clasificacionTableHtml(clasificacion.rows, cols);
+      html += botonCarreraHtml(clasificacion.rows.map(r => cellText(r, "Equipo")).filter(Boolean), "Clasificación");
       html += probHtml(clasificacion.rows.map(r => cellText(r, "Equipo")).filter(Boolean));
     }
   } else {
@@ -3770,6 +3772,44 @@ function renderClasificacion() {
   box.querySelectorAll("[data-team]").forEach(el => {
     el.addEventListener("click", () => showEquipoDetail(el.getAttribute("data-team")));
   });
+  box.querySelectorAll(".c-carrera").forEach(b => b.addEventListener("click", () => abrirCarrera(JSON.parse(b.getAttribute("data-eq") || "[]"), b.getAttribute("data-t") || "")));
+}
+
+/* Carrera de la clasificación (carrera.js): cómo fue subiendo y bajando cada equipo, jornada a jornada */
+function botonCarreraHtml(equipos, titulo) {
+  if (!window.Carrera || !resultados || !equipos || equipos.length < 3) return "";
+  return `<div style="margin:10px 0 2px;"><button class="c-carrera" data-t="${escapeAttr(titulo)}" data-eq="${escapeAttr(JSON.stringify(equipos))}" style="background:#e8590c;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;">🏁 Ver la carrera jornada a jornada</button></div>`;
+}
+function carreraDatos(equipos) {
+  const of = (n) => normalizarEquipo(equipoOficial(n)), mapa = {}; equipos.forEach(e => { mapa[of(e)] = e; });
+  const partidos = [];
+  resultados.rows.forEach(r => {
+    const fase = (cellText(r, "Fase") || "").toLowerCase(); if (fase && !/regular|liga|grupo|jornada/.test(fase) && /play|elimin|final|ascenso|permanen/.test(fase)) return;
+    const l = mapa[of(cellText(r, "Local"))], v = mapa[of(cellText(r, "Visitante"))]; if (!l || !v || cellText(r, "Jugado") !== "Si") return;
+    const pl = parseSpanishNumber(cellText(r, "Pts_Local")), pv = parseSpanishNumber(cellText(r, "Pts_Visitante")); if (pl === null || pv === null) return;
+    const m = String(cellText(r, "Jornada") || "").match(/\d+/); partidos.push({ l, v, pl, pv, j: m ? +m[0] : null, o: fechaNum(cellText(r, "Fecha")) });
+  });
+  if (!partidos.length) return null;
+  let js = [...new Set(partidos.map(p => p.j).filter(x => x !== null))].sort((a, b) => a - b);
+  if (js.length < 2) { /* sin número de jornada: se reparte por fechas, un tramo por cada vuelta de partidos */
+    const ord = partidos.slice().sort((a, b) => a.o - b.o), por = Math.max(1, Math.floor(equipos.length / 2)); ord.forEach((p, i) => { p.j = Math.floor(i / por) + 1; });
+    js = [...new Set(partidos.map(p => p.j))].sort((a, b) => a - b);
+  }
+  if (js.length < 2) return null;
+  const E = {}; equipos.forEach(e => { E[e] = { v: 0, d: 0, dif: 0 }; });
+  const series = {}; equipos.forEach(e => { series[e] = []; });
+  js.forEach(j => {
+    partidos.filter(p => p.j === j).forEach(p => { const a = E[p.l], b = E[p.v]; a.dif += p.pl - p.pv; b.dif += p.pv - p.pl; if (p.pl > p.pv) { a.v++; b.d++; } else { b.v++; a.d++; } });
+    const ord = equipos.slice().sort((x, y) => (2 * E[y].v + E[y].d) - (2 * E[x].v + E[x].d) || E[y].dif - E[x].dif || x.localeCompare(y, "es"));
+    equipos.forEach(e => { series[e].push({ pos: ord.indexOf(e) + 1, pts: 2 * E[e].v + E[e].d, v: E[e].v, d: E[e].d }); });
+  });
+  return { jornadas: js.map(j => "J" + j), series };
+}
+function abrirCarrera(equipos, titulo) {
+  if (!window.Carrera || !equipos.length) return;
+  const D = carreraDatos(equipos); if (!D) { alert("Todavía no hay jornadas suficientes para la carrera."); return; }
+  window.Carrera.abrir({ titulo: "Carrera · " + titulo, jornadas: D.jornadas, top: 4, mio: typeof miEquipo === "string" ? miEquipo : "",
+    equipos: equipos.map(e => ({ nombre: e, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(e) : "") || "", serie: D.series[e] })) });
 }
 
 /* ============================================================
@@ -18807,5 +18847,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 </script>
 <script src="neutro.js"></script>
 <script src="cancha3d.js"></script>
+<script src="carrera.js"></script>
 </body>
 </html>
