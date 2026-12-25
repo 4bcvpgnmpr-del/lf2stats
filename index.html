@@ -14275,6 +14275,14 @@ function tiroEnMetros(fila) {
 }
 
 // Zonas al estilo de los informes de scouting
+/* Cancha de tiro en 3D (cancha3d.js): repetición animada, mapa y columnas por zona */
+function abrirCancha3D(tiros, titulo) {
+  if (!window.Cancha3D || !tiros || !tiros.length) return;
+  const porZona = {};
+  tiros.forEach(t => { const z = zonaDelTiro(t), d = porZona[z] || (porZona[z] = { i: 0, a: 0 }); d.i++; if (t.anotado) d.a++; });
+  const zonas = Object.keys(porZona).filter(z => POS_ZONAS[z]).map(z => ({ nombre: z, mx: POS_ZONAS[z].mx, my: POS_ZONAS[z].my, i: porZona[z].i, a: porZona[z].a }));
+  window.Cancha3D.abrir({ tiros, zonas, titulo });
+}
 function zonaDelTiro(t) {
   const dx = t.mx - ARO_X, dy = t.my - ARO_Y;
   const esquina = Math.abs(dy) > 5.5 && t.mx < 4.5;
@@ -14682,6 +14690,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
   const MODOS = [["dfg", "ΔFG%", 1], ["dppt", "ΔPPT", 1], ["vol", "Vol", 0], ["fg", "FG%", 0], ["ppt", "PPT", 0], ["heat", "Calor", 0], ["puntos", "Tiro a tiro", 0]];
   const botonesModo = `<div class="subnav" style="margin:0 0 10px;flex-wrap:wrap;">
       ${MODOS.filter(m => !m[2] || liga).map(([k, t]) => `<button class="c-modo ${modoCarta === k ? "active" : ""}" data-m="${k}">${t}</button>`).join("")}
+      ${suyos.length && window.Cancha3D ? `<button class="c-3d" style="background:#e8590c;color:#fff;border-color:#e8590c;">🎬 Ver en 3D</button>` : ""}
     </div>`;
 
   caja.innerHTML = suyos.length
@@ -14699,6 +14708,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
           <p>Si su nombre esta en esa lista pero no salen sus tiros, avisame: es un problema de como cruzo los nombres.</p>
         </details>` : ""}`;
 
+  { const b3 = caja.querySelector(".c-3d"); if (b3) b3.addEventListener("click", () => abrirCancha3D(suyos, (filtroJugadora ? filtroJugadora + " · " : "") + equipoOficial(equipoNombre))); }
   const cajaReloj = document.getElementById(cajaId + "_reloj");
   if (cajaReloj) {
     const pintaReloj = () => {
@@ -18796,5 +18806,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 
 </script>
 <script src="neutro.js"></script>
+<script src="cancha3d.js"></script>
 </body>
 </html>
