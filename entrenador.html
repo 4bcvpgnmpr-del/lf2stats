@@ -753,10 +753,10 @@
 </style>
 <style id="sfTemaCss">
 html.oscuro{filter:invert(1) hue-rotate(180deg);background:#fff}
-html.oscuro img,html.oscuro video,html.oscuro canvas,html.oscuro iframe,html.oscuro #capaCentro,html.oscuro .sf-tema,html.oscuro svg[viewBox^="-"]{filter:invert(1) hue-rotate(180deg)}
+html.oscuro img,html.oscuro video,html.oscuro canvas,html.oscuro iframe,html.oscuro #capaCentro,html.oscuro #capaCortes,html.oscuro .sf-tema,html.oscuro svg[viewBox^="-"]{filter:invert(1) hue-rotate(180deg)}
 body{padding-bottom:64px}
 .sf-tema{position:fixed;left:12px;bottom:12px;z-index:2147483000;width:38px;height:38px;border-radius:50%;border:1px solid #cfd6de;background:#fff;color:#1b2432;font-size:18px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px #0003;opacity:.75}.sf-tema:hover{opacity:1}
-@media print{html.oscuro,html.oscuro img,html.oscuro video,html.oscuro canvas,html.oscuro iframe,html.oscuro #capaCentro{filter:none}.sf-tema{display:none}}
+@media print{html.oscuro,html.oscuro img,html.oscuro video,html.oscuro canvas,html.oscuro iframe,html.oscuro #capaCentro,html.oscuro #capaCortes{filter:none}.sf-tema{display:none}}
 </style>
 <script>
 (function(){var K="sf_tema",d=document.documentElement;function g(){try{return localStorage.getItem(K)}catch(e){return null}}
@@ -4333,7 +4333,7 @@ function pintarArchivos(v, tipo) {
   const lista = ocultosHasta ? [] : D.archivos.filter(a => a.tipo === tipo && ((q || filtrando) ? ((!q || (a.nombre + " " + Object.values(MV[a.id] || {}).join(" ")).toLowerCase().includes(q)) && cumpleFv(a)) : enCarp.has(a.id)));
   const ruta = carpeta ? `<div class="barra" style="margin-bottom:6px;"><button class="gris" data-ac="raiz">📂 Todo</button>${carpeta.split("/").map((s0, i, arr) => `<button class="gris" data-ac="${esc(arr.slice(0, i + 1).join("/"))}">${esc(s0)}</button>`).join(" › ")}</div>` : "";
   const tarjCarp = cars.map(c => `<div class="tarj" data-fc="${esc(c.ruta)}" style="cursor:pointer;"><div class="vista" style="display:flex;align-items:center;justify-content:center;">${SVG_CARPETA(64)}</div><div class="cu"><b>${esc(c.nombre)}</b><span class="peq">${c.n} archivo(s)</span>${PUEDE_ARCH ? `<div class="acc"><button class="gris" data-fm="${esc(c.ruta)}">⋯ Carpeta</button></div>` : ""}</div></div>`).join("");
-  v.innerHTML = `<div class="cab"><h2>${SECCIONES[tipo]}</h2>${(() => { const LIM = (TOPE_MB || 1024) * 1048576, us = (D.archivos || []).filter(x => x.tipo !== "ajustes").reduce((t, x) => t + (+x.tamano || 0), 0) + scoutBytes(), pc = Math.min(100, Math.round(us / LIM * 100)); return `<span class="peq" title="Espacio usado en tus archivos (referencia: plan gratuito, 1 GB)" style="display:inline-flex;align-items:center;gap:6px;margin-left:12px;">💾 ${tamTxt(us)}${TOPE_MB ? " de " + (TOPE_MB / 1024) + " GB" : " usados"}<span style="width:70px;height:6px;background:#2c3744;border-radius:9px;overflow:hidden;display:inline-block;"><span style="display:block;height:100%;width:${pc}%;background:${pc > 85 ? "#e5484d" : "#f26a21"};"></span></span></span>`; })()}<span class="esp"></span>${PRO ? '<button class="gris" id="bCentro">🎬 Centro de vídeo</button>' : ""}${PUEDE_ARCH ? `<button class="gris" id="bCar">📁 Nueva carpeta</button><button class="naranja" id="bSubir">⬆ Subir ${tipo === "audio" ? "audios" : tipo === "video" ? "vídeos" : "imágenes"}</button>` : ""}</div>
+  v.innerHTML = `<div class="cab"><h2>${SECCIONES[tipo]}</h2>${(() => { const LIM = (TOPE_MB || 1024) * 1048576, us = (D.archivos || []).filter(x => x.tipo !== "ajustes").reduce((t, x) => t + (+x.tamano || 0), 0) + scoutBytes(), pc = Math.min(100, Math.round(us / LIM * 100)); return `<span class="peq" title="Espacio usado en tus archivos (referencia: plan gratuito, 1 GB)" style="display:inline-flex;align-items:center;gap:6px;margin-left:12px;">💾 ${tamTxt(us)}${TOPE_MB ? " de " + (TOPE_MB / 1024) + " GB" : " usados"}<span style="width:70px;height:6px;background:#2c3744;border-radius:9px;overflow:hidden;display:inline-block;"><span style="display:block;height:100%;width:${pc}%;background:${pc > 85 ? "#e5484d" : "#f26a21"};"></span></span></span>`; })()}<span class="esp"></span>${PRO ? '<button class="gris" id="bCortes">✂ Cortes</button><button class="gris" id="bCentro">🎬 Centro de vídeo</button>' : ""}${PUEDE_ARCH ? `<button class="gris" id="bCar">📁 Nueva carpeta</button><button class="naranja" id="bSubir">⬆ Subir ${tipo === "audio" ? "audios" : tipo === "video" ? "vídeos" : "imágenes"}</button>` : ""}</div>
     ${PUEDE_ARCH ? `<div id="soltar">Arrastra aquí tus archivos o pulsa «Subir». <span class="peq">(máx. ${tipo === "video" && WORKER_VIDEOS ? "100 MB por vídeo" : "50 MB por archivo"})</span></div><input type="file" id="fArch" accept="${ACEPTA[tipo]}" multiple style="display:none;">` : ""}
     ${ruta}${PRO ? "" : `<div class="barra"><input type="search" id="bq" placeholder="Buscar…" value="${esc(busqueda)}"></div>`}
     ${PRO ? `<div class="barra vbar" id="fvBar"><input type="search" id="bq" placeholder="Buscar vídeos…" value="${esc(busqueda)}">${Object.keys(MV).length ? `${[["equipo", "Equipo"], ["jugadora", "Jugadora"], ["categoria", "Categoría"]].map(([k, t]) => `<select data-fv="${k}"><option value="">${t}: todas</option>${[...new Set(Object.values(MV).map(x => x[k]).filter(Boolean))].sort().map(x => `<option ${fvid[k] === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select>`).join("")}${filtrando ? '<button class="gris" id="fvQ">✕ Quitar filtros</button>' : ""}` : ""}<span class="esp"></span><button class="gris" id="fvOc" title="Con esto activado no sale ningún vídeo hasta que elijas un equipo, jugadora o categoría (o busques)">${OCV ? "🙈 Ocultos hasta filtrar" : "👁 Mostrar todos"}</button>${lista.length ? `<button id="fvPlay" style="background:var(--naranja,#e0602a);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:800;cursor:pointer;">▶ Reproducir ${lista.length} seguidos</button>` : ""}</div>` : ""}
@@ -4367,6 +4367,7 @@ function pintarArchivos(v, tipo) {
   v.querySelectorAll("[data-fv]").forEach(sel => sel.onchange = () => { fvid[sel.dataset.fv] = sel.value; pintarArchivos(v, tipo); });
   if ($("fvOc")) $("fvOc").onclick = () => { try { localStorage.setItem(LSK("sf_vid_oculta"), OCV ? "0" : "1"); } catch (e) { /* nada */ } pintarArchivos(v, tipo); };
   if ($("bCentro")) $("bCentro").onclick = centroVideo;
+  if ($("bCortes")) $("bCortes").onclick = () => { if (window.Cortes) window.Cortes.abrir(); else aviso("Falta subir cortes.js"); };
   if ($("fvPlay")) $("fvPlay").onclick = () => listaReproduccion(lista.map(a => ({ url: pubUrl(a), nombre: a.nombre, m: MV[a.id] || {} })));
   if ($("fvQ")) $("fvQ").onclick = () => { fvid = { equipo: "", jugadora: "", categoria: "" }; pintarArchivos(v, tipo); };
   v.querySelectorAll("[data-ac]").forEach(b => b.onclick = () => { carpeta = b.dataset.ac === "raiz" ? "" : b.dataset.ac; pintarArchivos(v, tipo); });
@@ -5410,5 +5411,6 @@ window.RT_SOLO='#pbNo,#ejD,#pdN,#pvR,#ceN,.pb-fila.txt textarea';
 </script>
 <style>.pb-fila.txt .rt-ed{flex:1;border:0;background:#f7f8fa;min-height:44px;font-size:14px}</style>
 <script src="neutro.js"></script>
+<script src="cortes.js"></script>
 </body>
 </html>
