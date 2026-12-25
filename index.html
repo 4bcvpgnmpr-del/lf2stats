@@ -1995,6 +1995,22 @@ body.rol-ayudante #btnPdfPagina{display:inline-block;}
 }
 
 .ip-tb tr.mio td{background:#fff1e8!important;font-weight:700}
+
+/* Brillo de la tabla de posiciones (opcional, botón ✨) */
+.brillo-btn{background:var(--panel,#fff);border:1px solid #e0c36a;color:#7a5a00;border-radius:10px;padding:7px 14px;font-weight:700;cursor:pointer;margin:0 0 8px;}
+.brillo-btn.on{background:#fff4cc;box-shadow:0 0 0 2px #f5d76e inset;}
+@keyframes brilloEntra{from{opacity:0;transform:translateX(-18px);}to{opacity:1;transform:none;}}
+@keyframes brilloPulso{0%,100%{box-shadow:inset 4px 0 0 #f5b301,0 0 0 rgba(245,179,1,0);}50%{box-shadow:inset 4px 0 0 #f5b301,0 0 14px rgba(245,179,1,.55);}}
+@keyframes brilloBarrido{from{transform:translateX(-120%);}to{transform:translateX(120%);}}
+.brillo .table-scroll{position:relative;overflow:hidden;}
+.brillo .table-scroll::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:brilloBarrido 1.6s ease-out .3s 1 both;}
+.brillo tbody tr{animation:brilloEntra .5s ease-out both;}
+.brillo tbody tr:nth-child(1){animation-delay:.05s}.brillo tbody tr:nth-child(2){animation-delay:.12s}.brillo tbody tr:nth-child(3){animation-delay:.19s}
+.brillo tbody tr:nth-child(4){animation-delay:.26s}.brillo tbody tr:nth-child(5){animation-delay:.33s}.brillo tbody tr:nth-child(6){animation-delay:.40s}
+.brillo tbody tr:nth-child(7){animation-delay:.47s}.brillo tbody tr:nth-child(8){animation-delay:.54s}.brillo tbody tr:nth-child(n+9){animation-delay:.6s}
+.brillo tbody tr.top4-brillo{animation:brilloEntra .5s ease-out both,brilloPulso 2.6s ease-in-out 1s infinite;}
+@media (prefers-reduced-motion:reduce){.brillo tbody tr,.brillo tbody tr.top4-brillo,.brillo .table-scroll::after{animation:none !important;}}
 </style>
 <style id="sfTemaCss">
 html.oscuro{filter:invert(1) hue-rotate(180deg);background:#fff}
@@ -3722,6 +3738,7 @@ function probHtml(equiposGrupo) {
       <div class="table-scroll"><table><thead><tr><th style="text-align:left;">Equipo</th><th>V-D</th><th>Pos. media</th><th>Gana el grupo</th><th>Entre los 4 primeros</th></tr></thead><tbody>${R.map(t => `<tr><td style="text-align:left;"><b class="rank-name" data-team="${escapeAttr(t.nombre)}">${escudoImgHtml(t.nombre)}${escapeHtml(t.nombre)}</b></td><td>${t.v}-${t.d}</td><td>${t.pos.toFixed(1)}</td><td>${barra(t.primero, "#e8731a", t.posible1)}</td><td>${barra(t.top, "#1f7a5a", t.posible4)}</td></tr>`).join("")}</tbody></table></div>`;
   } catch (e) { console.warn("probabilidades", e); return ""; }
 }
+let brilloTabla = false;
 function renderClasificacion() {
   const box = document.getElementById("clasificacionContent");
   const hayFinal = clasificacionFinal && clasificacionFinal.rows.length;
@@ -3759,8 +3776,10 @@ function renderClasificacion() {
     html += clasificacionTableHtml(clasificacionFinal.rows, clasificacionFinal.cols);
   }
 
-  box.className = "";
-  box.innerHTML = html;
+  box.className = brilloTabla ? "brillo" : "";
+  box.innerHTML = `<button class="brillo-btn${brilloTabla ? " on" : ""}" id="btnBrillo">✨ Brillo ${brilloTabla ? "(activado)" : ""}</button>` + html;
+  { const bb = document.getElementById("btnBrillo"); if (bb) bb.addEventListener("click", () => { brilloTabla = !brilloTabla; renderClasificacion(); }); }
+  if (brilloTabla && !sortClasificacion.col) box.querySelectorAll(".table-scroll table tbody").forEach(tb => { [...tb.rows].slice(0, 4).forEach(tr => tr.classList.add("top4-brillo")); });
   box.querySelectorAll("th[data-col]").forEach(th => {
     th.addEventListener("click", () => {
       const col = th.getAttribute("data-col");
@@ -3773,12 +3792,13 @@ function renderClasificacion() {
     el.addEventListener("click", () => showEquipoDetail(el.getAttribute("data-team")));
   });
   box.querySelectorAll(".c-carrera").forEach(b => b.addEventListener("click", () => abrirCarrera(JSON.parse(b.getAttribute("data-eq") || "[]"), b.getAttribute("data-t") || "")));
+  box.querySelectorAll(".c-jornada").forEach(b => b.addEventListener("click", () => abrirResumenJornada(JSON.parse(b.getAttribute("data-eq") || "[]"), b.getAttribute("data-t") || "", b)));
 }
 
 /* Carrera de la clasificación (carrera.js): cómo fue subiendo y bajando cada equipo, jornada a jornada */
 function botonCarreraHtml(equipos, titulo) {
   if (!window.Carrera || !resultados || !equipos || equipos.length < 3) return "";
-  return `<div style="margin:10px 0 2px;"><button class="c-carrera" data-t="${escapeAttr(titulo)}" data-eq="${escapeAttr(JSON.stringify(equipos))}" style="background:#e8590c;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;">🏁 Ver la carrera jornada a jornada</button></div>`;
+  return `<div style="margin:10px 0 2px;"><button class="c-carrera" data-t="${escapeAttr(titulo)}" data-eq="${escapeAttr(JSON.stringify(equipos))}" style="background:#e8590c;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;">🏁 Ver la carrera jornada a jornada</button> <button class="c-jornada" data-t="${escapeAttr(titulo)}" data-eq="${escapeAttr(JSON.stringify(equipos))}" style="background:#1f6feb;color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;">📋 Resumen de la jornada</button></div>`;
 }
 function carreraDatos(equipos) {
   const of = (n) => normalizarEquipo(equipoOficial(n)), mapa = {}; equipos.forEach(e => { mapa[of(e)] = e; });
@@ -3787,7 +3807,7 @@ function carreraDatos(equipos) {
     const fase = (cellText(r, "Fase") || "").toLowerCase(); if (fase && !/regular|liga|grupo|jornada/.test(fase) && /play|elimin|final|ascenso|permanen/.test(fase)) return;
     const l = mapa[of(cellText(r, "Local"))], v = mapa[of(cellText(r, "Visitante"))]; if (!l || !v || cellText(r, "Jugado") !== "Si") return;
     const pl = parseSpanishNumber(cellText(r, "Pts_Local")), pv = parseSpanishNumber(cellText(r, "Pts_Visitante")); if (pl === null || pv === null) return;
-    const m = String(cellText(r, "Jornada") || "").match(/\d+/); partidos.push({ l, v, pl, pv, j: m ? +m[0] : null, o: fechaNum(cellText(r, "Fecha")) });
+    const m = String(cellText(r, "Jornada") || "").match(/\d+/); partidos.push({ l, v, pl, pv, j: m ? +m[0] : null, o: fechaNum(cellText(r, "Fecha")), pid: cellText(r, "PartidoID") });
   });
   if (!partidos.length) return null;
   let js = [...new Set(partidos.map(p => p.j).filter(x => x !== null))].sort((a, b) => a - b);
@@ -3803,13 +3823,41 @@ function carreraDatos(equipos) {
     const ord = equipos.slice().sort((x, y) => (2 * E[y].v + E[y].d) - (2 * E[x].v + E[x].d) || E[y].dif - E[x].dif || x.localeCompare(y, "es"));
     equipos.forEach(e => { series[e].push({ pos: ord.indexOf(e) + 1, pts: 2 * E[e].v + E[e].d, v: E[e].v, d: E[e].d }); });
   });
-  return { jornadas: js.map(j => "J" + j), series };
+  return { jornadas: js.map(j => "J" + j), series, partidos, js };
 }
 function abrirCarrera(equipos, titulo) {
   if (!window.Carrera || !equipos.length) return;
   const D = carreraDatos(equipos); if (!D) { alert("Todavía no hay jornadas suficientes para la carrera."); return; }
   window.Carrera.abrir({ titulo: "Carrera · " + titulo, jornadas: D.jornadas, top: 4, mio: typeof miEquipo === "string" ? miEquipo : "",
     equipos: equipos.map(e => ({ nombre: e, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(e) : "") || "", serie: D.series[e] })) });
+}
+
+/* Resumen de la jornada (jornada.js): resultados, partidos destacados, jugadora de la jornada y movimiento de la tabla */
+async function abrirResumenJornada(equipos, titulo, boton) {
+  if (!window.Jornada || !equipos.length) return;
+  const D = carreraDatos(equipos);
+  if (!D || !D.partidos || !D.partidos.length) { alert("Todavía no hay jornadas jugadas para el resumen."); return; }
+  const txt0 = boton ? boton.textContent : "";
+  if (!partidosCache) { if (boton) boton.textContent = "Cargando..."; try { partidosCache = await fetchSheetTab("Partidos_Estadisticas"); } catch (e) { /* sin jugadora de la jornada */ } if (boton) boton.textContent = txt0; }
+  const filas = partidosCache && partidosCache.rows ? partidosCache.rows : [];
+  const num = (r, c) => parseSpanishNumber(cellText(r, c)) || 0;
+  const jornadas = D.js.map((j, i) => {
+    const ps = D.partidos.filter(p => p.j === j).sort((a, b) => a.o - b.o);
+    const pids = new Set(ps.map(p => p.pid).filter(Boolean));
+    let mejor = null;
+    filas.forEach(r => { const pid = cellText(r, "PartidoID"), n = cellText(r, "Jugador"); if (!pids.has(pid) || !n || n === "TOTAL") return;
+      const eq = cellText(r, "Equipo"), val = num(r, "VA"); if (normalizarEquipo(equipoOficial(eq)) === "" ) return;
+      if (!equipos.some(e => normalizarEquipo(equipoOficial(e)) === normalizarEquipo(equipoOficial(eq)))) return;
+      if (!mejor || val > mejor.v) mejor = { v: val, r, n, eq }; });
+    const nombreOk = (n) => (typeof nombreLegible === "function" ? nombreLegible(n) : n);
+    const tabla = equipos.map(e => ({ equipo: e, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(e) : "") || "", pos: D.series[e][i].pos, antes: i > 0 ? D.series[e][i - 1].pos : 0, pts: D.series[e][i].pts })).sort((a, b) => a.pos - b.pos);
+    return { j, etq: "J" + j,
+      partidos: ps.map(p => ({ l: p.l, v: p.v, pl: p.pl, pv: p.pv, lE: (typeof escudoUrlFor === "function" ? escudoUrlFor(p.l) : "") || "", vE: (typeof escudoUrlFor === "function" ? escudoUrlFor(p.v) : "") || "" })),
+      mejor: mejor ? { nombre: nombreOk(mejor.n), equipo: equipoOficial(mejor.eq), foto: fotoJugadora(mejor.n, mejor.eq, "") || (typeof fotoDeJugadora === "function" ? fotoDeJugadora(mejor.n, mejor.eq) || "" : ""), val: String(mejor.v),
+        stats: [{ l: "PTS", v: cellText(mejor.r, "PT") }, { l: "REB", v: cellText(mejor.r, "REB_T") }, { l: "AST", v: cellText(mejor.r, "AS") }, { l: "MIN", v: cellText(mejor.r, "MIN") }].filter(x => x.v !== "") } : null,
+      tabla };
+  });
+  window.Jornada.abrir({ titulo, mio: typeof miEquipo === "string" ? miEquipo : "", jornadas });
 }
 
 /* ============================================================
@@ -6219,7 +6267,7 @@ function showJugadoraDetail(playerName) {
     }));
   } catch (e) { /* nada */ }
   dibujarDonutConsumo(playerName, row["Equipo"] ? row["Equipo"].display : "");
-  filtroCuartoCarta = "";
+  filtroCuartoCarta = ""; filtroPartidoCarta = "";
   pintarCartaTiro("cartaJugadora", row["Equipo"] ? row["Equipo"].display : "", playerName);
   { const bs = document.getElementById("btnSelTiro"); if (bs) bs.addEventListener("click", () => pintarSeleccionTiro("selTiroJug", equipoJug, playerName)); }
   pintarClutchYcreacion(playerName, row["Equipo"] ? row["Equipo"].display : "");
@@ -7665,7 +7713,7 @@ async function rellenarAvanzadasEquipo(teamName) {
     cajaPerfiles.innerHTML = perfilPlantillaHtml(teamName);
     wireRankClicks(cajaPerfiles);
   }
-  filtroCuartoCarta = "";
+  filtroCuartoCarta = ""; filtroPartidoCarta = "";
   pintarCartaTiro("cartaEquipo", teamName, null);
   cargarRebotes().then(() => {
     const caja = document.getElementById("rebotesEquipo");
@@ -14703,6 +14751,7 @@ function relojPosesionHtml(equipoNombre, cuarto) {
 }
 
 let filtroCuartoCarta = "";
+let filtroPartidoCarta = "";
 let modoCarta = "fg";
 
 
@@ -14769,6 +14818,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
 
   const suyos = datos.rows.filter(r => {
     if (filtroCuartoCarta && cellText(r, "Cuarto") !== filtroCuartoCarta) return false;
+    if (filtroPartidoCarta && cellText(r, "PartidoID") !== filtroPartidoCarta) return false;
     if (!filtroJugadora) return true;
     const clavesFila = clavesNombre(cellText(r, "Jugadora"), cellText(r, "Equipo"));
     const clavesBusca = clavesNombre(filtroJugadora, equipoNombre);
@@ -14776,7 +14826,15 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
   }).map(tiroEnMetros).filter(Boolean);
 
   const cuartos = [...new Set(datos.rows.map(r => cellText(r, "Cuarto")).filter(Boolean))].sort();
-  const chips = `<div class="scout-chips" style="border:0;padding:0 0 10px;">
+  const etqPartido = {};
+  if (resultados && resultados.rows) resultados.rows.forEach(r => { const pid = cellText(r, "PartidoID"); if (!pid) return;
+    const m = String(cellText(r, "Jornada") || "").match(/\d+/);
+    etqPartido[pid] = (m ? "J" + m[0] + " · " : "") + cellText(r, "Local") + " " + cellText(r, "Pts_Local") + "-" + cellText(r, "Pts_Visitante") + " " + cellText(r, "Visitante"); });
+  const pidsTiros = [...new Set(datos.rows.map(r => cellText(r, "PartidoID")).filter(Boolean))].sort((a, b) => {
+    const ja = +((String(etqPartido[a] || "").match(/^J(\d+)/) || [])[1] || 0), jb = +((String(etqPartido[b] || "").match(/^J(\d+)/) || [])[1] || 0); return ja - jb || String(a).localeCompare(String(b)); });
+  const selPartido = pidsTiros.length > 1 ? `<div style="margin:0 0 10px;"><label style="font-weight:700;">Partido: <select class="c-partido" style="max-width:100%;padding:6px 8px;border-radius:8px;">
+      <option value="">Toda la temporada</option>${pidsTiros.map(pid => `<option value="${escapeAttr(pid)}"${filtroPartidoCarta === pid ? " selected" : ""}>${escapeHtml(etqPartido[pid] || "Partido " + pid)}</option>`).join("")}</select></label></div>` : "";
+  const chips = selPartido + `<div class="scout-chips" style="border:0;padding:0 0 10px;">
       <button class="chip ${filtroCuartoCarta ? "" : "activa"} c-cuarto" data-c="">Todos</button>
       ${cuartos.map(c => `<button class="chip ${filtroCuartoCarta === c ? "activa" : ""} c-cuarto" data-c="${escapeAttr(c)}">${c <= "4" ? "Cuarto " + c : "Prorroga"}</button>`).join("")}
     </div>`;
@@ -14795,7 +14853,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
     ? botonesModo + chips + `<div class="carta-wrap${liga ? " liga" : ""}">${cartaSvg(suyos, modoCarta, liga)}<div>${liga ? resumenCartaLiga(suyos, liga) : resumenCarta(suyos)}${tablaZonas(suyos, liga, esEquipoRival(equipoNombre))}</div></div>
        <p class="hint" style="margin-top:10px;">${modoCarta === "puntos" ? "Verde, tiro anotado; rojo, fallado. " : "El color y el número cambian según la variable elegida; el tamaño es el volumen de tiros. "}Solo tiros de campo: los libres no tienen posicion.
        Las zonas se calculan con la distancia al aro que da la FEB en su carta de tiro${liga ? ", y la media de la liga sale de todos los tiros de la competición" : " (la comparación con la liga aparece cuando termina de cargar)"}.</p>
-       ${filtroJugadora ? "" : `<div class="panel" style="margin:14px 0 0;" id="${cajaId}_reloj"><p class="hint">Calculando el reloj de posesión...</p></div>`}`
+       ${filtroJugadora || filtroPartidoCarta ? "" : `<div class="panel" style="margin:14px 0 0;" id="${cajaId}_reloj"><p class="hint">Calculando el reloj de posesión...</p></div>`}`
     : botonesModo + chips + `<p class="hint">No hay tiros con este filtro.</p>
         ${filtroJugadora ? `<details class="glosario" style="margin-top:10px;">
           <summary>Por que no aparecen sus tiros</summary>
@@ -14806,7 +14864,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
           <p>Si su nombre esta en esa lista pero no salen sus tiros, avisame: es un problema de como cruzo los nombres.</p>
         </details>` : ""}`;
 
-  { const b3 = caja.querySelector(".c-3d"); if (b3) b3.addEventListener("click", () => abrirCancha3D(suyos, (filtroJugadora ? filtroJugadora + " · " : "") + equipoOficial(equipoNombre))); }
+  { const b3 = caja.querySelector(".c-3d"); if (b3) b3.addEventListener("click", () => abrirCancha3D(suyos, (filtroJugadora ? filtroJugadora + " · " : "") + equipoOficial(equipoNombre) + (filtroPartidoCarta ? " · " + (etqPartido[filtroPartidoCarta] || "un partido") : ""))); }
   const cajaReloj = document.getElementById(cajaId + "_reloj");
   if (cajaReloj) {
     const pintaReloj = () => {
@@ -14815,6 +14873,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
     };
     if (cuartosCache) pintaReloj(); else cargarCuartos().then(pintaReloj);
   }
+  { const sp = caja.querySelector(".c-partido"); if (sp) sp.addEventListener("change", () => { filtroPartidoCarta = sp.value; pintarCartaTiro(cajaId, equipoNombre, filtroJugadora); }); }
   caja.querySelectorAll(".c-cuarto").forEach(b => b.addEventListener("click", () => {
     filtroCuartoCarta = b.getAttribute("data-c");
     pintarCartaTiro(cajaId, equipoNombre, filtroJugadora);
@@ -18909,5 +18968,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 <script src="tarjeta.js"></script>
 <script src="radar.js"></script>
 <script src="quinteto.js"></script>
+<script src="jornada.js"></script>
 </body>
 </html>
