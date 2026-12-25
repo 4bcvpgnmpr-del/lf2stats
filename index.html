@@ -14774,16 +14774,23 @@ async function abrirDuoTiros(equipoInicial) {
   const raiz = document.createElement("div"); raiz.id = "duoRaiz";
   raiz.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(6,12,20,.9);display:flex;align-items:center;justify-content:center;padding:14px;";
   const col = (i, c) => `<div style="flex:1;min-width:230px;border:2px solid ${c};border-radius:14px;padding:12px;background:var(--white);">
-      <div style="font-weight:800;margin-bottom:8px;color:${c};">Jugadora ${i ? "B" : "A"}</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><span class="duo-av" data-i="${i}" style="width:54px;height:54px;border-radius:50%;border:3px solid ${c};overflow:hidden;background:var(--suave);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink-soft);flex:0 0 auto;">?</span><div style="font-weight:800;color:${c};">Jugadora ${i ? "B" : "A"}</div></div>
       <label style="font-size:12px;font-weight:700;">Equipo</label><select class="duo-eq" data-i="${i}" style="width:100%;padding:8px;border-radius:8px;margin:3px 0 8px;">${nombresEq.map(n => `<option value="${escapeAttr(n)}"${n === equipoInicial ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>
       <label style="font-size:12px;font-weight:700;">Jugadora</label><select class="duo-j" data-i="${i}" style="width:100%;padding:8px;border-radius:8px;margin-top:3px;"><option>Cargando…</option></select></div>`;
   raiz.innerHTML = `<div style="background:var(--white);color:var(--ink);border-radius:18px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto;">
-    <h3 style="margin:0 0 4px;">⚔ Comparar dos jugadoras</h3><p class="hint" style="margin:0 0 12px;">Sus tiros sobre la misma cancha en 3D: naranja una, azul la otra.</p>
+    <h3 style="margin:0 0 4px;">⚔ Comparar dos jugadoras</h3><p class="hint" style="margin:0 0 12px;">Sus tiros sobre la misma cancha en 3D: naranja con círculos una, azul con rombos la otra.</p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;">${col(0, "#e8590c")}${col(1, "#1f8bd6")}</div>
     <p class="hint" id="duoMsg" style="min-height:18px;margin:10px 0 0;"></p>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="hi-btn" id="duoCerrar">Cancelar</button><button class="hi-btn pri" id="duoVer">🎬 Ver en 3D</button></div></div>`;
   document.body.appendChild(raiz);
   const msg = raiz.querySelector("#duoMsg"), datosEq = [null, null];
+  const fotoDe = (n, eq) => { try { const L = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+      const fl = jugadoras && jugadoras.rows ? jugadoras.rows.find(r => r["Jugador"] && L(r["Jugador"].display) === L(n)) : null;
+      return fotoJugadora(fl ? fl["Jugador"].display : n, eq, fl && fl["FotoURL"] ? fl["FotoURL"].display : "") || ""; } catch (e) { return ""; } };
+  const avatar = (i) => { const sel = raiz.querySelector(`.duo-j[data-i="${i}"]`), av = raiz.querySelector(`.duo-av[data-i="${i}"]`); if (!sel || !av) return;
+    const n = sel.value, eq = raiz.querySelector(`.duo-eq[data-i="${i}"]`).value, u = n ? fotoDe(n, eq) : "", ini = String(n || "?").split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+    av.innerHTML = u ? `<img src="${escapeAttr(u)}" alt="" style="width:100%;height:100%;object-fit:cover;object-position:top;" onerror="this.replaceWith(document.createTextNode('${escapeAttr(ini)}'))">` : escapeHtml(ini); };
+  raiz.querySelectorAll(".duo-j").forEach(el => el.addEventListener("change", () => avatar(+el.dataset.i)));
   raiz.querySelector("#duoCerrar").onclick = () => raiz.remove();
   raiz.addEventListener("pointerdown", e => { if (e.target === raiz) raiz.remove(); });
   async function llena(i) {
@@ -14797,6 +14804,7 @@ async function abrirDuoTiros(equipoInicial) {
     const lista = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]);
     sel.innerHTML = lista.map(j => `<option value="${escapeAttr(j)}">${escapeHtml(j)} (${cuenta[j]} tiros)</option>`).join("");
     if (i === 1 && lista.length > 1 && raiz.querySelector('.duo-eq[data-i="0"]').value === eq) sel.selectedIndex = 1;
+    avatar(i);
   }
   raiz.querySelectorAll(".duo-eq").forEach(el => el.addEventListener("change", () => llena(+el.dataset.i)));
   await Promise.all([llena(0), llena(1)]);
@@ -14808,7 +14816,7 @@ async function abrirDuoTiros(equipoInicial) {
     if (!listas[0].length || !listas[1].length) { msg.textContent = "A una de las dos no le salen tiros válidos."; return; }
     const mix = []; for (let k = 0; k < Math.max(listas[0].length, listas[1].length); k++) { if (listas[0][k]) mix.push(listas[0][k]); if (listas[1][k]) mix.push(listas[1][k]); }
     raiz.remove();
-    window.Cancha3D.abrir({ tiros: mix, zonas: [], duo: v.map((x, i) => x), titulo: v[0] + " vs " + v[1] });
+    window.Cancha3D.abrir({ tiros: mix, zonas: [], duo: v.slice(), fotos: [fotoDe(v[0], datosEq[0].eq), fotoDe(v[1], datosEq[1].eq)], titulo: v[0] + " vs " + v[1] });
   };
 }
 
