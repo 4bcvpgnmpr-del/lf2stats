@@ -128,7 +128,11 @@
       c.globalAlpha = 0.06; c.strokeStyle = "#fff"; c.lineWidth = 3; for (var k = -H; k < W; k += 22) { c.beginPath(); c.moveTo(k, H); c.lineTo(k + H, 0); c.stroke(); } c.globalAlpha = 1;
       var esc0 = recursos.escudo; if (esc0 && (!solo_ok || esc0.ok)) { var r0 = Math.min(150 / esc0.img.width, 150 / esc0.img.height); c.drawImage(esc0.img, W / 2 - esc0.img.width * r0 / 2, 52, esc0.img.width * r0, esc0.img.height * r0); }
       c.textAlign = "center"; c.fillStyle = "#fff"; c.font = "900 78px Inter,system-ui,sans-serif"; c.fillText("QUINTETO INICIAL", W / 2, 272);
-      c.font = "700 36px Inter,system-ui,sans-serif"; c.fillStyle = "#ffb27a"; c.fillText((op.equipo || "") + (rival ? "  ·  vs " + rival : ""), W / 2, 326);
+      c.fillStyle = "#ffb27a"; var MAXW = W - 80, linea = (op.equipo || "") + (rival ? "  ·  vs " + rival : ""), tf = 36;
+      function ajusta(txt, tam, min) { do { c.font = "700 " + tam + "px Inter,system-ui,sans-serif"; if (c.measureText(txt).width <= MAXW) break; tam -= 2; } while (tam >= min); return tam; }
+      tf = ajusta(linea, 36, 26);
+      if (c.measureText(linea).width <= MAXW) c.fillText(linea, W / 2, 326);
+      else { ajusta(op.equipo || "", 34, 20); c.fillText(op.equipo || "", W / 2, 312); ajusta("vs " + rival, 30, 18); c.fillText("vs " + rival, W / 2, 352); }
       var cw = 190, gap = 14, x0 = (W - (5 * cw + 4 * gap)) / 2, y0 = 380, ch = 420;
       equipo5.forEach(function (p, i) {
         var x = x0 + i * (cw + gap); c.save(); rr(c, x, y0, cw, ch, 20); c.fillStyle = "#12202f"; c.fill(); c.clip();
