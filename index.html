@@ -2145,6 +2145,17 @@ details.fx .tarjeta-fichaje .p-cab>img.foto, details.fx .tarjeta-fichaje .p-cab>
 .me-p .big{position:absolute;right:10px;top:8px;width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px;} .me-p .big.v{background:#2f9e6b;} .me-p .big.d{background:#d64545;}
 .me-p .sc{font-size:20px;font-weight:800;margin-top:6px;color:var(--ink);}
 .me-sub{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:800;margin:16px 0 8px;}
+
+.hi-pod{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:end;max-width:560px;margin:6px auto 0;perspective:700px;}
+.hi-pod .pd{text-align:center;min-width:0;} .hi-pod .ph{width:64px;height:64px;border-radius:50%;margin:0 auto 6px;overflow:hidden;background:var(--white);border:3px solid var(--c);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink-soft);box-shadow:0 6px 14px rgba(27,36,50,.18);} .hi-pod .pd.oro .ph{width:78px;height:78px;} .hi-pod .ph img{width:100%;height:100%;object-fit:cover;object-position:top;}
+.hi-pod .pd.oro{--c:#e0a82e;--c2:#f6d97a;} .hi-pod .pd.plata{--c:#9aa7b5;--c2:#dfe6ee;} .hi-pod .pd.bronce{--c:#c07a3c;--c2:#efb98a;}
+.hi-pod .rank-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:800;font-size:13px;line-height:1.2;cursor:pointer;min-height:2.4em;} .hi-pod small{display:block;font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:6px;}
+.hi-pod .col{position:relative;height:var(--h);border-radius:8px 8px 0 0;background:linear-gradient(180deg,var(--c2),var(--c));display:flex;flex-direction:column;align-items:center;justify-content:center;color:#2a1a02;transform-origin:bottom;transform:rotateX(0deg);animation:hiPod .7s cubic-bezier(.2,.9,.2,1) both;box-shadow:inset -8px 0 14px rgba(0,0,0,.12),0 8px 14px rgba(27,36,50,.15);}
+.hi-pod .col .top{position:absolute;left:0;right:0;top:-9px;height:9px;background:var(--c2);border-radius:8px 8px 0 0;transform:perspective(60px) rotateX(40deg);transform-origin:bottom;filter:brightness(1.12);}
+.hi-pod .col .num{font-size:24px;font-weight:900;line-height:1;opacity:.55;} .hi-pod .col .val{font-size:20px;font-weight:900;letter-spacing:-.5px;}
+.hi-pod .pd.plata .col{animation-delay:.1s;} .hi-pod .pd.bronce .col{animation-delay:.2s;}
+@keyframes hiPod{from{transform:scaleY(.05);opacity:.3;}to{transform:scaleY(1);opacity:1;}}
+@media (prefers-reduced-motion:reduce){.hi-pod .col{animation:none;}}
 </style>
 <style id="sfTemaCss">
 html.oscuro{filter:invert(1) hue-rotate(180deg);background:#fff}
@@ -3665,6 +3676,17 @@ function pintarResultadosInicio() {
 }
 
 let tabLideresInicio = "Puntos";
+
+/* Podio de los 3 primeros: columnas con volumen, foto y valor */
+function podioHtml(top, unidad, foto, ini) {
+  const orden = [[1, top[1], "plata", 62], [0, top[0], "oro", 92], [2, top[2], "bronce", 44]];
+  return `<div class="hi-pod" aria-label="Podio">${orden.map(([pos, r, medalla, h]) => { const n = cellText(r, "Jugador"), u = foto(r);
+    return `<div class="pd ${medalla}"><div class="ph">${u ? `<img src="${escapeAttr(u)}" alt="" onerror="this.replaceWith(document.createTextNode('${escapeAttr(ini(n))}'))">` : escapeHtml(ini(n))}</div>
+      <span class="rank-name" data-player="${escapeAttr(n)}">${escapeHtml(n)}</span><small>${escapeHtml(cellText(r, "Equipo"))}</small>
+      <div class="col" style="--h:${h}px;"><span class="top"></span><span class="num">${pos + 1}</span><span class="val">${escapeHtml(mediaOf(r).display)}</span></div></div>`; }).join("")}</div>
+    <div class="hint" style="text-align:center;margin:4px 0 0;">${escapeHtml(unidad)} por partido</div>`;
+}
+
 function pintarLideresInicio() {
   const box = document.getElementById("dashTopScorers"); if (!box) return;
   if (!jugadoras || !jugadoras.rows.length) { box.className = "status"; box.textContent = "Sin datos todavia."; return; }
@@ -3681,10 +3703,8 @@ function pintarLideresInicio() {
   const r1 = top[0], u1 = foto(r1), n1 = cellText(r1, "Jugador");
   box.className = "";
   box.innerHTML = `<div class="hi-tabs" role="group" aria-label="Categoría">${FUENTES.map(x => `<button data-t="${escapeAttr(x[0])}" class="${x[0] === tabLideresInicio ? "on" : ""}" aria-pressed="${x[0] === tabLideresInicio}">${x[0]}</button>`).join("")}</div>
-    <div class="hi-lid"><div class="hi-top1"><div class="ph">${u1 ? `<img src="${escapeAttr(u1)}" alt="" onerror="this.replaceWith(document.createTextNode('${escapeAttr(ini(n1))}'))">` : escapeHtml(ini(n1))}</div>
-      <span class="v">${escapeHtml(mediaOf(r1).display)}</span><small>${f[2]} por partido</small>
-      <span class="rank-name" data-player="${escapeAttr(n1)}">${escapeHtml(n1)}</span><small>${escapeHtml(cellText(r1, "Equipo"))}</small></div>
-      <div class="hi-ll">${top.map((r, i) => `<div class="l"><b style="text-align:center;">${i + 1}</b><span class="rank-name" data-player="${escapeAttr(cellText(r, "Jugador"))}">${escapeHtml(cellText(r, "Jugador"))}<span class="team">${escapeHtml(cellText(r, "Equipo"))}</span></span><b>${escapeHtml(mediaOf(r).display)}</b><div class="bar"><i style="width:${Math.round(mediaOf(r).numeric / max * 100)}%"></i></div></div>`).join("")}</div></div>`;
+    ${top.length >= 3 ? podioHtml(top, f[2], foto, ini) : ""}
+    <div class="hi-ll" style="margin-top:${top.length >= 3 ? 10 : 0}px;">${top.slice(top.length >= 3 ? 3 : 0).map((r, i) => `<div class="l"><b style="text-align:center;">${i + (top.length >= 3 ? 4 : 1)}</b><span class="rank-name" data-player="${escapeAttr(cellText(r, "Jugador"))}">${escapeHtml(cellText(r, "Jugador"))}<span class="team">${escapeHtml(cellText(r, "Equipo"))}</span></span><b>${escapeHtml(mediaOf(r).display)}</b><div class="bar"><i style="width:${Math.round(mediaOf(r).numeric / max * 100)}%"></i></div></div>`).join("")}</div>`;
   box.querySelectorAll(".hi-tabs button").forEach(b => b.addEventListener("click", () => { tabLideresInicio = b.getAttribute("data-t"); pintarLideresInicio(); }));
   wireRankClicks(box);
 }
@@ -6454,7 +6474,8 @@ function showJugadoraDetail(playerName) {
       window.TarjetaJug.abrir({ nombre: playerName, equipo: eqN, foto: url, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(eqN) : "") || "", nivel,
         valor: hayVal ? mediaOf(val).display : med(row), valorEt: hayVal ? "VAL" : "PTS",
         stats: [{ l: "PTS", v: med(row) }, { l: "REB", v: med(reb) }, { l: "AST", v: med(ast) }, { l: "ROB", v: med(rob) }, { l: "TAP", v: med(tap) }, { l: "MIN", v: med(minutos) }],
-        pie: posicionLiga ? "#" + posicionLiga + " de " + n + " en media" : "" });
+        pie: posicionLiga ? "#" + posicionLiga + " de " + n + " en media" : "",
+        reverso: (() => { try { const x = radarPerfil(playerName); return x ? { ejes: RADAR_EJES.map(e => e[0]), vals: x.vals } : null; } catch (e) { return null; } })() });
     }); }
   cargarVideosJugadora(playerName);
   const cajaScoutJ = document.getElementById("scoutJugadora");
@@ -7382,7 +7403,8 @@ async function showPartidoDetail(partidoId) {
     } catch (e) { /* se queda el resumen sin cuartos */ }
     const hueco = document.getElementById("cuartosPartido");
     if (hueco) {
-      hueco.innerHTML = bloqueCuartos(partidoId, nombreL, nombreV);
+      let marcha = ""; try { marcha = marchaMarcadorHtml(partidoId, nombreL, nombreV); } catch (e) { marcha = ""; }
+      hueco.innerHTML = marcha + bloqueCuartos(partidoId, nombreL, nombreV);
       dibujarCuartos(partidoId, nombreL, nombreV);
     }
   });
@@ -14719,6 +14741,53 @@ function tiroEnMetros(fila) {
 }
 
 // Zonas al estilo de los informes de scouting
+
+/* Comparar los tiros de dos jugadoras en la cancha 3D (pueden ser de equipos distintos) */
+async function abrirDuoTiros(equipoInicial) {
+  if (document.getElementById("duoRaiz") || !window.Cancha3D) return;
+  const nombresEq = [...new Set(((clasificacion && clasificacion.rows) || []).map(r => cellText(r, "Equipo")).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  if (!nombresEq.includes(equipoInicial) && equipoInicial) nombresEq.unshift(equipoInicial);
+  const raiz = document.createElement("div"); raiz.id = "duoRaiz";
+  raiz.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(6,12,20,.9);display:flex;align-items:center;justify-content:center;padding:14px;";
+  const col = (i, c) => `<div style="flex:1;min-width:230px;border:2px solid ${c};border-radius:14px;padding:12px;background:var(--white);">
+      <div style="font-weight:800;margin-bottom:8px;color:${c};">Jugadora ${i ? "B" : "A"}</div>
+      <label style="font-size:12px;font-weight:700;">Equipo</label><select class="duo-eq" data-i="${i}" style="width:100%;padding:8px;border-radius:8px;margin:3px 0 8px;">${nombresEq.map(n => `<option value="${escapeAttr(n)}"${n === equipoInicial ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}</select>
+      <label style="font-size:12px;font-weight:700;">Jugadora</label><select class="duo-j" data-i="${i}" style="width:100%;padding:8px;border-radius:8px;margin-top:3px;"><option>Cargando…</option></select></div>`;
+  raiz.innerHTML = `<div style="background:var(--white);color:var(--ink);border-radius:18px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto;">
+    <h3 style="margin:0 0 4px;">⚔ Comparar dos jugadoras</h3><p class="hint" style="margin:0 0 12px;">Sus tiros sobre la misma cancha en 3D: naranja una, azul la otra.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">${col(0, "#e8590c")}${col(1, "#1f8bd6")}</div>
+    <p class="hint" id="duoMsg" style="min-height:18px;margin:10px 0 0;"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;"><button class="hi-btn" id="duoCerrar">Cancelar</button><button class="hi-btn pri" id="duoVer">🎬 Ver en 3D</button></div></div>`;
+  document.body.appendChild(raiz);
+  const msg = raiz.querySelector("#duoMsg"), datosEq = [null, null];
+  raiz.querySelector("#duoCerrar").onclick = () => raiz.remove();
+  raiz.addEventListener("pointerdown", e => { if (e.target === raiz) raiz.remove(); });
+  async function llena(i) {
+    const eq = raiz.querySelector(`.duo-eq[data-i="${i}"]`).value, sel = raiz.querySelector(`.duo-j[data-i="${i}"]`);
+    sel.innerHTML = `<option>Cargando…</option>`; datosEq[i] = null;
+    const d = await cargarTirosEquipo(eq);
+    if (!document.getElementById("duoRaiz")) return;
+    if (!d || !d.rows || !d.rows.length) { sel.innerHTML = `<option value="">(sin tiros de este equipo)</option>`; return; }
+    datosEq[i] = { eq, d };
+    const cuenta = {}; d.rows.forEach(r => { const j = cellText(r, "Jugadora"); if (j) cuenta[j] = (cuenta[j] || 0) + 1; });
+    const lista = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]);
+    sel.innerHTML = lista.map(j => `<option value="${escapeAttr(j)}">${escapeHtml(j)} (${cuenta[j]} tiros)</option>`).join("");
+    if (i === 1 && lista.length > 1 && raiz.querySelector('.duo-eq[data-i="0"]').value === eq) sel.selectedIndex = 1;
+  }
+  raiz.querySelectorAll(".duo-eq").forEach(el => el.addEventListener("change", () => llena(+el.dataset.i)));
+  await Promise.all([llena(0), llena(1)]);
+  raiz.querySelector("#duoVer").onclick = () => {
+    const v = [0, 1].map(i => raiz.querySelector(`.duo-j[data-i="${i}"]`).value);
+    if (!v[0] || !v[1] || !datosEq[0] || !datosEq[1]) { msg.textContent = "Elige las dos jugadoras."; return; }
+    if (v[0] === v[1] && datosEq[0].eq === datosEq[1].eq) { msg.textContent = "Elige dos jugadoras distintas."; return; }
+    const listas = [0, 1].map(i => datosEq[i].d.rows.filter(r => cellText(r, "Jugadora") === v[i]).map(tiroEnMetros).filter(Boolean).map(t => Object.assign(t, { serie: i, jugadora: v[i] })));
+    if (!listas[0].length || !listas[1].length) { msg.textContent = "A una de las dos no le salen tiros válidos."; return; }
+    const mix = []; for (let k = 0; k < Math.max(listas[0].length, listas[1].length); k++) { if (listas[0][k]) mix.push(listas[0][k]); if (listas[1][k]) mix.push(listas[1][k]); }
+    raiz.remove();
+    window.Cancha3D.abrir({ tiros: mix, zonas: [], duo: v.map((x, i) => x), titulo: v[0] + " vs " + v[1] });
+  };
+}
+
 /* Cancha de tiro en 3D (cancha3d.js): repetición animada, mapa y columnas por zona */
 function abrirCancha3D(tiros, titulo) {
   if (!window.Cancha3D || !tiros || !tiros.length) return;
@@ -15145,6 +15214,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
   const botonesModo = `<div class="subnav" style="margin:0 0 10px;flex-wrap:wrap;">
       ${MODOS.filter(m => !m[2] || liga).map(([k, t]) => `<button class="c-modo ${modoCarta === k ? "active" : ""}" data-m="${k}">${t}</button>`).join("")}
       ${suyos.length && window.Cancha3D ? `<button class="c-3d" style="background:#e8590c;color:#fff;border-color:#e8590c;">🎬 Ver en 3D</button>` : ""}
+      ${window.Cancha3D && !filtroJugadora ? `<button class="c-duo" style="background:#2b6cb0;color:#fff;border-color:#2b6cb0;">⚔ Comparar dos jugadoras</button>` : ""}
     </div>`;
 
   caja.innerHTML = suyos.length
@@ -15162,6 +15232,7 @@ async function pintarCartaTiro(cajaId, equipoNombre, filtroJugadora) {
           <p>Si su nombre esta en esa lista pero no salen sus tiros, avisame: es un problema de como cruzo los nombres.</p>
         </details>` : ""}`;
 
+  { const bd = caja.querySelector(".c-duo"); if (bd) bd.addEventListener("click", () => abrirDuoTiros(equipoNombre)); }
   { const b3 = caja.querySelector(".c-3d"); if (b3) b3.addEventListener("click", () => abrirCancha3D(suyos, (filtroJugadora ? filtroJugadora + " · " : "") + equipoOficial(equipoNombre) + (filtroPartidoCarta ? " · " + (etqPartido[filtroPartidoCarta] || "un partido") : ""))); }
   const cajaReloj = document.getElementById(cajaId + "_reloj");
   if (cajaReloj) {
@@ -17697,6 +17768,36 @@ function pintarQuintetosPartido() {
     qpEstado.tamano = Number(b.getAttribute("data-qp-tamano"));
     pintarQuintetosPartido();
   }));
+}
+
+
+/* Quién iba ganando: diferencia de marcador al final de cada cuarto (con los datos de Partidos_Cuartos) */
+function marchaMarcadorHtml(partidoId, nombreL, nombreV) {
+  const d = datosCuartos(partidoId, nombreL, nombreV);
+  if (!d || d.cuartos.length < 2) return "";
+  let aL = 0, aV = 0; const pts = [{ q: "Inicio", dif: 0, l: 0, v: 0 }];
+  d.cuartos.forEach((c, i) => { const rl = d.local[i], rv = d.visitante[i]; if (!rl || !rv) return; aL += d.num(rl, "PT") || 0; aV += d.num(rv, "PT") || 0; pts.push({ q: c <= 4 ? "Q" + c : "Pr" + (c - 4), dif: aL - aV, l: aL, v: aV }); });
+  if (pts.length < 3) return "";
+  const W = 480, H = 230, L = 40, R = 16, T = 28, B = 38, m = Math.max(5, ...pts.map(x => Math.abs(x.dif))) + 2;
+  const X = (i) => L + i * (W - L - R) / (pts.length - 1), Y = (v) => T + (m - v) * (H - T - B) / (2 * m), y0 = Y(0);
+  const linea = pts.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.dif).toFixed(1)).join(" ");
+  const area = linea + ` L${X(pts.length - 1).toFixed(1)} ${y0.toFixed(1)} L${X(0).toFixed(1)} ${y0.toFixed(1)} Z`;
+  const cL = "#e8590c", cV = "#3a7bd5", idc = "mc" + Math.random().toString(36).slice(2, 7);
+  const puntos = pts.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.dif).toFixed(1)}" r="6.5" fill="#fff" stroke="${x.dif >= 0 ? cL : cV}" stroke-width="3.5"/>
+    <text x="${X(i).toFixed(1)}" y="${(Y(x.dif) + (x.dif >= 0 ? -13 : 22)).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${x.dif > 0 ? "+" : ""}${x.dif}</text>
+    <text x="${X(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="14" fill="currentColor" fill-opacity=".65">${x.q}</text>`).join("");
+  const maxL = pts.reduce((a, x) => x.dif > a.dif ? x : a, pts[0]), maxV = pts.reduce((a, x) => x.dif < a.dif ? x : a, pts[0]);
+  const final = pts[pts.length - 1], dec = (() => { for (let i = pts.length - 1; i > 0; i--) { if (Math.sign(pts[i].dif) !== Math.sign(final.dif) || pts[i].dif === 0) return pts[i + 1] ? pts[i + 1].q : pts[i].q; } return "Q1"; })();
+  const cortos = (n) => String(n || "").length > 20 ? String(n).slice(0, 19) + "…" : n;
+  return `<div class="panel" style="margin-top:16px;"><h3 style="margin-top:0;">Quién iba ganando</h3>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;color:var(--ink);" role="img" aria-label="Diferencia de marcador al final de cada cuarto">
+      <defs><clipPath id="${idc}a"><rect x="${L}" y="${T}" width="${W - L - R}" height="${(y0 - T).toFixed(1)}"/></clipPath><clipPath id="${idc}b"><rect x="${L}" y="${y0.toFixed(1)}" width="${W - L - R}" height="${(H - B - y0).toFixed(1)}"/></clipPath></defs>
+      <path d="${area}" fill="${cL}" fill-opacity=".22" clip-path="url(#${idc}a)"/><path d="${area}" fill="${cV}" fill-opacity=".22" clip-path="url(#${idc}b)"/>
+      <line x1="${L}" x2="${W - R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="currentColor" stroke-opacity=".4" stroke-width="2"/>
+      <text x="${L - 6}" y="${(T + 10).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="${cL}">▲</text><text x="${L - 6}" y="${(H - B).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="${cV}">▼</text>
+      <path d="${linea}" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>${puntos}</svg>
+    <div class="hint" style="margin:6px 0 0;"><b style="color:${cL};">▲ Por encima: gana ${escapeHtml(cortos(nombreL))}</b> · <b style="color:${cV};">▼ Por debajo: gana ${escapeHtml(cortos(nombreV))}</b></div>
+    <div class="hint" style="margin:4px 0 0;">${maxL.dif > 0 ? `Máxima ventaja de ${escapeHtml(cortos(nombreL))}: +${maxL.dif} (${maxL.q}). ` : ""}${maxV.dif < 0 ? `Máxima ventaja de ${escapeHtml(cortos(nombreV))}: +${-maxV.dif} (${maxV.q}). ` : ""}${final.dif === 0 ? "Acabó empatado a los cuartos." : `Se decidió a partir del ${dec}.`}</div></div>`;
 }
 
 function bloqueCuartos(partidoId, nombreL, nombreV) {

@@ -20,11 +20,12 @@
   function rgb(c, k) { k = k == null ? 1 : k; return "rgb(" + Math.round(c[0] * k) + "," + Math.round(c[1] * k) + "," + Math.round(c[2] * k) + ")"; }
   var ease = function (t) { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); };
 
+  var SERIE = ["#ff9a3c", "#3cc8ff"];
   function abrir(op) {
     op = op || {};
     var tiros = (op.tiros || []).filter(function (t) { return t && isFinite(t.mx) && isFinite(t.my); }).map(function (t, k) {
       var d = isFinite(t.dist) ? +t.dist : Math.hypot(t.mx - ARO_Y, t.my - ANCHO / 2);
-      return { x: ANCHO / 2 - t.my, y: t.mx, ok: !!t.anotado, d: d, tres: d >= 6.75 || (Math.abs(t.my - ANCHO / 2) > 5.5 && t.mx < 4.5), jug: t.jugadora || "", k: k };
+      return { x: ANCHO / 2 - t.my, y: t.mx, ok: !!t.anotado, d: d, tres: d >= 6.75 || (Math.abs(t.my - ANCHO / 2) > 5.5 && t.mx < 4.5), jug: t.jugadora || "", s: t.serie == null ? -1 : +t.serie, k: k };
     });
     var zonas = (op.zonas || []).filter(function (z) { return z && z.i > 0; });
     if (document.getElementById("c3dRaiz")) return;
@@ -154,6 +155,13 @@
 
     function marca(t, e) { /* marca en el suelo: círculo verde (dentro) o aspa roja (fuera) */
       var p = P(t.x, t.y, 0), r = Math.max(2.5, p.k * 0.22) * (e == null ? 1 : e);
+      if (t.s >= 0) { /* modo comparar: color por jugadora; lleno = dentro, aspa = fuera */
+        var col = SERIE[t.s % 2];
+        if (t.ok) { cx.beginPath(); cx.ellipse(p.x, p.y, r * 1.15, r * 1.15 * sP + 1, 0, 0, TAU); cx.fillStyle = col; cx.fill(); cx.strokeStyle = "#fff"; cx.lineWidth = 1.6; cx.stroke(); }
+        else { var rx2 = r * 0.9, ry2 = r * 0.9 * Math.max(0.35, sP); cx.strokeStyle = col; cx.globalAlpha = 0.9; cx.lineWidth = Math.max(2, r * 0.4); cx.lineCap = "round";
+          cx.beginPath(); cx.moveTo(p.x - rx2, p.y - ry2); cx.lineTo(p.x + rx2, p.y + ry2); cx.moveTo(p.x + rx2, p.y - ry2); cx.lineTo(p.x - rx2, p.y + ry2); cx.stroke(); cx.globalAlpha = 1; }
+        return;
+      }
       if (t.ok) {
         cx.beginPath(); cx.ellipse(p.x, p.y, r * 1.1, r * 1.1 * sP + 1, 0, 0, TAU); cx.fillStyle = "rgba(46,200,120,.85)"; cx.fill();
         cx.strokeStyle = "rgba(255,255,255,.9)"; cx.lineWidth = 1.2; cx.stroke();
@@ -248,8 +256,21 @@
     }
 
     /* ---------- fotograma ---------- */
+    function hudDuo(fs) {
+      var nom = op.duo || ["A", "B"], y0 = 8 + fs;
+      for (var q = 0; q < 2; q++) {
+        var lista = (modo === "rep" ? marcados : tiros).filter(function (t) { return t.s === q; }), a = lista.filter(function (t) { return t.ok; }).length, d3 = lista.filter(function (t) { return t.tres; }), pts = 0;
+        lista.forEach(function (t) { if (t.ok) pts += t.tres ? 3 : 2; });
+        var y = y0 + q * fs * 2.5; cx.beginPath(); cx.arc(22, y - fs * 0.35, 7, 0, TAU); cx.fillStyle = SERIE[q]; cx.fill();
+        cx.textAlign = "left"; cx.font = "800 " + fs + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#fff"; cx.fillText(String(nom[q]).slice(0, 26), 36, y);
+        cx.font = "600 " + (fs * 0.88) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#cfe0f2";
+        cx.fillText(a + "/" + lista.length + " (" + (lista.length ? Math.round(a / lista.length * 100) : 0) + "%) · 3P " + d3.filter(function (t) { return t.ok; }).length + "/" + d3.length + " · " + pts + " pts", 36, y + fs * 1.05);
+      }
+      cx.font = "600 " + (fs * 0.8) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#9db3c9"; cx.fillText("● dentro   ✕ fuera", 14, y0 + 2 * fs * 2.5);
+    }
     function hud() {
       var fs = Math.max(13, Math.min(18, W / 38));
+      if (op.duo && modo !== "zon") { hudDuo(fs); if (modo === "rep" && cur >= tiros.length) { cx.textAlign = "center"; cx.font = "800 " + (fs * 1.3) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#ffd27a"; cx.fillText("Fin · pulsa «Repetir»", W / 2, H - 14); } return; }
       cx.textAlign = "left"; cx.font = "800 " + fs + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#fff";
       if (modo === "rep") {
         var pc = stat.n ? Math.round(stat.a / stat.n * 100) : 0, t = tiros[Math.min(cur, tiros.length - 1)];

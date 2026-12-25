@@ -83,6 +83,39 @@
     return cv;
   }
 
+  function dibujarDorso(op) {
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), R = op.reverso || {};
+    var N = NIVELES[op.nivel] || NIVELES.base, ACC = { oro: "#ffe08a", plata: "#e9f0f7", bronce: "#ffc794", base: "#8fd3ff" }[op.nivel] || "#8fd3ff";
+    rr(c, 0, 0, W, H, 44); var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#0e1b2a"); g.addColorStop(0.55, "#16283d"); g.addColorStop(1, "#0a121c"); c.fillStyle = g; c.fill();
+    c.save(); rr(c, 0, 0, W, H, 44); c.clip();
+    c.globalAlpha = 0.06; c.strokeStyle = "#fff"; c.lineWidth = 2; for (var k = -H; k < W; k += 14) { c.beginPath(); c.moveTo(k, H); c.lineTo(k + H, 0); c.stroke(); } c.globalAlpha = 1;
+    var haz = c.createRadialGradient(W / 2, 430, 10, W / 2, 430, 360); haz.addColorStop(0, "rgba(255,255,255,.10)"); haz.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = haz; c.fillRect(0, 0, W, H);
+    c.restore();
+    c.textAlign = "center"; c.fillStyle = "#fff"; var nom = String(op.nombre || "").toUpperCase(); ajusta(c, nom, W - 100, 46, 900); c.fillText(nom, W / 2, 84);
+    c.font = "700 21px Inter,system-ui,sans-serif"; c.fillStyle = ACC; c.fillText(String(op.equipo || ""), W / 2, 118);
+    var ej = R.ejes || [], vl = R.vals || [], n = ej.length, cx0 = W / 2, cy0 = 430, rad = 190;
+    if (n >= 3) {
+      var ang = function (i) { return -Math.PI / 2 + i * TAU / n; };
+      [0.25, 0.5, 0.75, 1].forEach(function (f) { c.beginPath(); for (var i = 0; i < n; i++) { var x = cx0 + Math.cos(ang(i)) * rad * f, y = cy0 + Math.sin(ang(i)) * rad * f; if (i) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); c.strokeStyle = "rgba(255,255,255," + (f === 1 ? 0.35 : 0.14) + ")"; c.lineWidth = 2; c.stroke(); });
+      for (var i = 0; i < n; i++) { c.beginPath(); c.moveTo(cx0, cy0); c.lineTo(cx0 + Math.cos(ang(i)) * rad, cy0 + Math.sin(ang(i)) * rad); c.strokeStyle = "rgba(255,255,255,.14)"; c.lineWidth = 2; c.stroke(); }
+      c.beginPath(); for (var j = 0; j < n; j++) { var v = Math.max(0.03, Math.min(1, (vl[j] || 0) / 100)), x2 = cx0 + Math.cos(ang(j)) * rad * v, y2 = cy0 + Math.sin(ang(j)) * rad * v; if (j) c.lineTo(x2, y2); else c.moveTo(x2, y2); } c.closePath();
+      c.fillStyle = "rgba(255,138,61,.38)"; c.fill(); c.strokeStyle = "#ff8a3d"; c.lineWidth = 5; c.lineJoin = "round"; c.stroke();
+      for (var m = 0; m < n; m++) { var vv = Math.max(0.03, Math.min(1, (vl[m] || 0) / 100)); c.beginPath(); c.arc(cx0 + Math.cos(ang(m)) * rad * vv, cy0 + Math.sin(ang(m)) * rad * vv, 7, 0, TAU); c.fillStyle = "#fff"; c.fill(); c.lineWidth = 3; c.strokeStyle = "#ff8a3d"; c.stroke(); }
+      c.font = "800 20px Inter,system-ui,sans-serif"; c.fillStyle = "#dbe7f3";
+      for (var q = 0; q < n; q++) { var lx = cx0 + Math.cos(ang(q)) * (rad + 34), ly = cy0 + Math.sin(ang(q)) * (rad + 30) + 7; c.textAlign = Math.cos(ang(q)) > 0.3 ? "left" : Math.cos(ang(q)) < -0.3 ? "right" : "center"; c.fillText(ej[q], lx, ly); }
+    }
+    /* puntos fuertes */
+    var top = ej.map(function (e, i) { return { e: e, v: vl[i] || 0 }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 3);
+    var py = 708; c.fillStyle = "rgba(8,14,22,.8)"; rr(c, 36, py, W - 72, 150, 26); c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,.25)"; rr(c, 36, py, W - 72, 150, 26); c.stroke();
+    c.textAlign = "left"; c.font = "800 16px Inter,system-ui,sans-serif"; c.fillStyle = ACC; c.fillText("SUS PUNTOS FUERTES (percentil en la liga)", 62, py + 34);
+    top.forEach(function (t, i) { var y = py + 70 + i * 32; c.font = "800 22px Inter,system-ui,sans-serif"; c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(t.e, 62, y);
+      c.fillStyle = "rgba(255,255,255,.14)"; rr(c, 180, y - 18, 310, 18, 9); c.fill(); c.fillStyle = "#ff8a3d"; rr(c, 180, y - 18, Math.max(14, 310 * t.v / 100), 18, 9); c.fill();
+      c.textAlign = "right"; c.fillStyle = "#fff"; c.fillText(String(Math.round(t.v)), W - 62, y); });
+    c.textAlign = "center"; c.font = "700 16px Inter,system-ui,sans-serif"; c.fillStyle = "rgba(255,255,255,.6)"; c.fillText((op.pie ? op.pie + "   ·   " : "") + "ScoutFlow", W / 2, H - 30);
+    rr(c, 8, 8, W - 16, H - 16, 38); c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.35)"; c.stroke();
+    return cv;
+  }
+
   function abrir(op) {
     if (document.getElementById("tjRaiz")) return;
     var raiz = document.createElement("div"); raiz.id = "tjRaiz";
@@ -91,11 +124,14 @@
     var tarj = document.createElement("div"); tarj.style.cssText = "position:relative;transition:transform .15s ease-out;transform-style:preserve-3d;border-radius:5%;box-shadow:0 30px 60px rgba(0,0,0,.55);";
     var brillo = document.createElement("div"); brillo.style.cssText = "position:absolute;inset:0;border-radius:5%;pointer-events:none;mix-blend-mode:overlay;opacity:.0;transition:opacity .2s;";
     var img = document.createElement("canvas"); img.style.cssText = "display:block;height:min(72vh,86vw*1.4);width:auto;aspect-ratio:" + W + "/" + H + ";border-radius:5%;";
-    tarj.appendChild(img); tarj.appendChild(brillo); esc.appendChild(tarj);
+    var cara = document.createElement("div"); cara.style.cssText = "position:relative;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:5%;"; brillo.style.zIndex = "2"; cara.appendChild(img); cara.appendChild(brillo); tarj.appendChild(cara);
+    var dorso = null, vuelta = 0, hayRev = !!(op.reverso && op.reverso.ejes && op.reverso.ejes.length >= 3);
+    if (hayRev) { dorso = document.createElement("canvas"); dorso.width = W; dorso.height = H; dorso.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border-radius:5%;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg);"; tarj.appendChild(dorso); }
+    esc.appendChild(tarj);
     var fila = document.createElement("div"); fila.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;justify-content:center;";
     function btn(t, col) { var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = "border:0;border-radius:12px;padding:11px 18px;min-height:44px;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;color:#fff;background:" + (col || "#1d3248") + ";"; return b; }
-    var bG = btn("⬇ Guardar imagen", "#e8590c"), bC = btn("📤 Compartir"), bX = btn("✕ Cerrar");
-    fila.appendChild(bG); if (navigator.share) fila.appendChild(bC); fila.appendChild(bX);
+    var bG = btn("⬇ Guardar imagen", "#e8590c"), bC = btn("📤 Compartir"), bX = btn("✕ Cerrar"), bV = btn("↻ Dar la vuelta");
+    if (hayRev) fila.appendChild(bV); fila.appendChild(bG); if (navigator.share) fila.appendChild(bC); fila.appendChild(bX);
     var msg = document.createElement("div"); msg.style.cssText = "font-size:12px;opacity:.7;min-height:16px;text-align:center;";
     raiz.appendChild(esc); raiz.appendChild(fila); raiz.appendChild(msg); document.body.appendChild(raiz);
     var prev = document.body.style.overflow; document.body.style.overflow = "hidden";
@@ -103,7 +139,7 @@
     var recursos = [null, null];
     Promise.all([cargar(op.foto), cargar(op.escudo)]).then(function (r) {
       recursos = r; var f = r[0] && r[0].img, e = r[1] && r[1].img;
-      cvFinal = dibujar(op, f, e); img.width = W; img.height = H; img.getContext("2d").drawImage(cvFinal, 0, 0);
+      cvFinal = dibujar(op, f, e); if (dorso) dorso.getContext("2d").drawImage(dibujarDorso(op), 0, 0); img.width = W; img.height = H; img.getContext("2d").drawImage(cvFinal, 0, 0);
       if (op.foto && !r[0]) msg.textContent = "No se pudo cargar la foto: se usan las iniciales.";
       else if ((r[0] && !r[0].ok) || (r[1] && !r[1].ok)) msg.textContent = "Esta foto viene de una web que no permite guardarla en la imagen: se verá aquí, pero al guardar saldrá sin foto.";
     });
@@ -113,13 +149,16 @@
     function mover(e) {
       var b = img.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
       if (x < -0.3 || x > 1.3 || y < -0.3 || y > 1.3) return reposo();
-      tarj.style.transform = "rotateY(" + ((x - 0.5) * 26).toFixed(1) + "deg) rotateX(" + ((0.5 - y) * 20).toFixed(1) + "deg)";
+      tarj.style.transform = "rotateY(" + (vuelta + (x - 0.5) * 26 * (vuelta ? -1 : 1)).toFixed(1) + "deg) rotateX(" + ((0.5 - y) * 20).toFixed(1) + "deg)";
       brillo.style.opacity = ".85"; brillo.style.background = "radial-gradient(circle at " + (x * 100).toFixed(0) + "% " + (y * 100).toFixed(0) + "%, rgba(255,255,255,.95), rgba(255,255,255,0) 55%), linear-gradient(" + (110 + (x - 0.5) * 90).toFixed(0) + "deg, rgba(255,0,150,.35), rgba(0,220,255,.35), rgba(255,230,0,.35))";
     }
-    function reposo() { tarj.style.transform = "none"; brillo.style.opacity = "0"; }
+    function reposo() { tarj.style.transform = vuelta ? "rotateY(" + vuelta + "deg)" : "none"; brillo.style.opacity = "0"; }
+    function girar() { if (!hayRev) return; vuelta = vuelta ? 0 : 180; tarj.style.transition = "transform .7s cubic-bezier(.2,.8,.2,1)"; reposo(); setTimeout(function () { tarj.style.transition = "transform .15s ease-out"; }, 750); }
+    if (hayRev) { bV.onclick = girar; tarj.style.cursor = "pointer"; var dx0 = 0, dy0 = 0; tarj.addEventListener("pointerdown", function (e) { dx0 = e.clientX; dy0 = e.clientY; }); tarj.addEventListener("pointerup", function (e) { if (Math.hypot(e.clientX - dx0, e.clientY - dy0) < 6) girar(); }); msg.textContent = "Toca la tarjeta para darle la vuelta: detrás está su radar."; }
     raiz.addEventListener("pointermove", mover); raiz.addEventListener("pointerleave", reposo); raiz.addEventListener("pointerup", function (e) { if (e.pointerType !== "mouse") reposo(); });
     function blob() { return new Promise(function (ok) {
       var f = recursos[0], e = recursos[1];
+      if (vuelta && dorso) { dorso.toBlob(function (b) { ok(b); }, "image/png"); return; }
       var intentar = function (cv, siFalla) { try { cv.toBlob(function (b) { if (b) ok(b); else siFalla(); }, "image/png"); } catch (x) { siFalla(); } };
       intentar(cvFinal, function () { /* lienzo "manchado" por una imagen sin permiso: se rehace sin esa imagen */
         var cv2 = dibujar(op, f && f.ok ? f.img : null, e && e.ok ? e.img : null); intentar(cv2, function () { ok(null); });
