@@ -21,7 +21,7 @@
     var dl = document.createElement("datalist"); dl.id = "rdNombres"; (op.nombres || []).forEach(function (n) { var o = document.createElement("option"); o.value = n; dl.appendChild(o); });
     var bMed = btn("Mediana de la liga"), bQuita = btn("Quitar"); barra.appendChild(inp); barra.appendChild(dl); barra.appendChild(bMed); barra.appendChild(bQuita);
     var lienzo = document.createElement("canvas"); lienzo.style.cssText = "flex:1;width:100%;min-height:0;display:block;";
-    var nota = document.createElement("div"); nota.style.cssText = "padding:6px 14px 14px;font-size:12px;opacity:.7;text-align:center;"; nota.textContent = "P = percentil en la liga (100 = la mejor), junto al dato real y su puesto.";
+    var nota = document.createElement("div"); nota.style.cssText = "padding:6px 14px 14px;font-size:12px;opacity:.7;text-align:center;"; nota.textContent = "Percentil: 100 = la mejor de la liga, 50 = la mediana. «Puesto» es el lugar que ocupa en ese ranking.";
     lienzo.style.minHeight = "230px"; lienzo.style.flex = "1.1";
     var panel = document.createElement("div"); panel.style.cssText = "flex:1;min-height:0;max-height:44vh;overflow:auto;padding:0 14px 6px;";
     raiz.appendChild(cab); raiz.appendChild(barra); raiz.appendChild(lienzo); raiz.appendChild(panel); raiz.appendChild(nota); document.body.appendChild(raiz);
@@ -33,20 +33,29 @@
     function pintaTabla() {
       var cols = series.map(function (s, si) { return s.color || COLORES[si % COLORES.length]; });
       var indice = series.map(function (s) { var t = 0; s.vals.forEach(function (v) { t += v || 0; }); return Math.round(t / Math.max(1, s.vals.length)); });
-      var h = '<div style="display:flex;gap:10px;margin:4px 0 10px;flex-wrap:wrap;">';
-      series.forEach(function (s, si) { h += '<div style="flex:1;min-width:130px;background:#0f1d2b;border:2px solid ' + cols[si] + ';border-radius:14px;padding:8px 12px;text-align:center;"><div style="font:700 12px Inter,system-ui,sans-serif;opacity:.85;">' + esc(s.nombre) + '</div><div style="font:900 34px Inter,system-ui,sans-serif;color:' + cols[si] + ';line-height:1.1;">' + indice[si] + '</div><div style="font:600 11px Inter,system-ui,sans-serif;opacity:.7;">Índice global (media de los percentiles)</div></div>'; });
-      h += '</div><table style="width:100%;border-collapse:collapse;font-family:Inter,system-ui,sans-serif;">';
+      var h = '<div style="display:flex;gap:10px;margin:4px 0 12px;flex-wrap:wrap;">';
+      series.forEach(function (s, si) {
+        var foto = s.foto ? '<img src="' + esc(s.foto) + '" alt="" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'" style="width:58px;height:58px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid ' + cols[si] + ';background:#1d3248;flex:none;">' : '<div style="width:58px;height:58px;border-radius:50%;border:3px solid ' + cols[si] + ';background:#1d3248;display:flex;align-items:center;justify-content:center;font:800 20px Inter,system-ui,sans-serif;flex:none;">' + esc(ini(s.nombre)) + '</div>';
+        h += '<div style="flex:1;min-width:150px;background:#0f1d2b;border:2px solid ' + cols[si] + ';border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:12px;">' + foto
+          + '<div style="min-width:0;"><div style="font:800 14px Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(s.nombre) + '</div>'
+          + '<div style="font:900 34px Inter,system-ui,sans-serif;color:' + cols[si] + ';line-height:1.05;">' + indice[si] + '<span style="font:700 12px Inter,system-ui,sans-serif;opacity:.75;color:#fff;white-space:nowrap;"> /100</span></div>'
+          + '<div style="font:600 11px Inter,system-ui,sans-serif;opacity:.75;">Índice global</div></div></div>';
+      });
+      h += '</div><table style="width:100%;border-collapse:collapse;font-family:Inter,system-ui,sans-serif;"><thead><tr style="font-size:11px;opacity:.7;text-align:center;"><th style="text-align:left;padding:4px 0;">Apartado</th>';
+      series.forEach(function (s, si) { h += '<th style="padding:4px 0;color:' + cols[si] + ';">' + esc(s.nombre.split(" ")[0]) + '</th>'; });
+      h += '</tr></thead><tbody>';
       ejes.forEach(function (e, i) {
-        h += '<tr style="border-top:1px solid rgba(255,255,255,.1);"><td style="padding:7px 6px 7px 0;font-weight:800;font-size:13px;width:44px;">' + esc(e) + '</td><td style="padding:6px 0;">';
+        h += '<tr style="border-top:1px solid rgba(255,255,255,.12);"><td style="padding:9px 4px 9px 0;font-weight:900;font-size:15px;">' + esc(e) + '</td>';
         series.forEach(function (s, si) {
           var v = Math.round(s.vals[i] || 0), real = s.etq && s.etq[i] != null ? s.etq[i] : "—", rk = s.rank && s.rank[i] ? s.rank[i] : "";
-          h += '<div style="display:flex;align-items:center;gap:8px;' + (si ? "margin-top:5px;" : "") + '"><div style="flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;"><div style="width:' + v + '%;height:100%;background:' + cols[si] + ';border-radius:5px;"></div></div>'
-            + '<div style="min-width:118px;text-align:right;font-size:12px;"><b style="color:' + cols[si] + ';font-size:14px;">' + esc(real) + '</b> <span style="opacity:.75;">P' + v + (rk ? ' · ' + esc(rk) : '') + '</span></div></div>';
+          h += '<td style="text-align:center;padding:6px 2px;"><div style="font:900 22px Inter,system-ui,sans-serif;color:' + cols[si] + ';line-height:1.1;">' + esc(real) + '</div>'
+            + '<div style="font:700 12px Inter,system-ui,sans-serif;opacity:.9;">Percentil ' + v + '</div>' + (rk ? '<div style="font:600 11px Inter,system-ui,sans-serif;opacity:.65;">Puesto ' + esc(rk.replace("/", " de ")) + '</div>' : '') + '</td>';
         });
-        h += '</td></tr>';
+        h += '</tr>';
       });
-      panel.innerHTML = h + '</table>';
+      panel.innerHTML = h + '</tbody></table>';
     }
+    function ini(n) { var p = String(n || "").split(/\s+/).filter(Boolean); return ((p[0] || "?")[0] + ((p[1] || "")[0] || "")).toUpperCase(); }
     function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
     function reiniciar() { t0 = performance.now(); pintaTabla(); }
     function punto(i, v, R, cx0, cy0) { var a = -Math.PI / 2 + i * TAU / ejes.length; return [cx0 + Math.cos(a) * R * v / 100, cy0 + Math.sin(a) * R * v / 100]; }
@@ -94,7 +103,7 @@
     function tecla(e) { if (e.key === "Escape") fin(); }
     cerrar.onclick = fin; document.addEventListener("keydown", tecla); window.addEventListener("resize", medir);
     function quitarExtra() { series = series.slice(0, 1); }
-    inp.addEventListener("change", function () { var s = op.elegir ? op.elegir(inp.value) : null; if (s) { quitarExtra(); s.color = COLORES[1]; series.push(s); reiniciar(); nota.textContent = "P = percentil en la liga (100 = la mejor), junto al dato real y su puesto."; } else if (inp.value) nota.textContent = "No encuentro esa jugadora; elige una de la lista."; });
+    inp.addEventListener("change", function () { var s = op.elegir ? op.elegir(inp.value) : null; if (s) { quitarExtra(); s.color = COLORES[1]; series.push(s); reiniciar(); nota.textContent = "Percentil: 100 = la mejor de la liga, 50 = la mediana. «Puesto» es el lugar que ocupa en ese ranking."; } else if (inp.value) nota.textContent = "No encuentro esa jugadora; elige una de la lista."; });
     bMed.onclick = function () { quitarExtra(); series.push({ nombre: "Mediana de la liga", color: "#9aa7b5", vals: ejes.map(function () { return 50; }) }); reiniciar(); inp.value = ""; };
     bQuita.onclick = function () { quitarExtra(); reiniciar(); inp.value = ""; };
     medir(); pintaTabla(); raf = requestAnimationFrame(function (t) { t0 = t; bucle(t); });

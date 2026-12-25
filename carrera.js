@@ -26,7 +26,7 @@
     var cerrar = btn("✕ Cerrar"); cab.appendChild(tit); cab.appendChild(cerrar);
     var lienzo = document.createElement("canvas"); lienzo.style.cssText = "flex:1;width:100%;min-height:0;display:block;";
     var pie = document.createElement("div"); pie.style.cssText = "display:flex;gap:8px;padding:8px 14px 14px;align-items:center;flex-wrap:wrap;justify-content:center;";
-    var bPlay = btn("Pausa"), bRe = btn("⟲ Repetir"), bVel = btn("×1");
+    var bPlay = btn("Pausa"), bRe = btn("⟲ Repetir"), bVel = btn("Velocidad ×1");
     var rango = document.createElement("input"); rango.type = "range"; rango.min = 0; rango.max = (N - 1) * 100; rango.value = 0; rango.style.cssText = "flex:1;min-width:140px;max-width:520px;accent-color:#e8590c;";
     pie.appendChild(bPlay); pie.appendChild(bRe); pie.appendChild(bVel); pie.appendChild(rango);
     raiz.appendChild(cab); raiz.appendChild(lienzo); raiz.appendChild(pie); document.body.appendChild(raiz);
@@ -38,8 +38,8 @@
     eq.forEach(function (e) { if (e.escudo) { var im = new Image(); im.onload = function () { im._ok = true; }; im.src = e.escudo; imgs[e.nombre] = im; } });
 
     var cx = lienzo.getContext("2d"), W = 0, H = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
-    var pos = 0, pausa = false, velOpc = [1, 2, 4], vi = 0, vel = 1, raf = 0, vivo = true, ultimo = 0, arrastra = false, mioN = String(op.mio || "").toLowerCase();
-    var TPJ = 1.35; /* segundos por jornada */
+    var pos = 0, pausa = false, velOpc = [0.5, 1, 2], vi = 1, vel = 1, raf = 0, vivo = true, ultimo = 0, arrastra = false, mioN = String(op.mio || "").toLowerCase();
+    var TPJ = 3.0; /* segundos por jornada: despacio para poder seguir la tabla */
 
     function medir() { W = lienzo.clientWidth; H = lienzo.clientHeight; lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr); }
     function interp(e, p) {
@@ -51,40 +51,47 @@
     }
     function dibujar() {
       cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
-      var n = eq.length, mT = 8, mB = 8, filas = H - mT - mB, rh = Math.min(54, filas / n), bh = rh * 0.72;
-      var izq = Math.min(170, W * 0.34), der = 54, x0 = 34 + izq * 0, anchoMax = W - izq - der - 40;
+      var n = eq.length, cab0 = 30, pieH = 58, mT = cab0 + 4, filas = H - mT - pieH, rh = Math.min(60, filas / n), bh = rh * 0.62;
+      var colV = W - 14, colP = W - (W < 520 ? 84 : 106), izq = Math.min(210, W * 0.4), xBar = izq + 12, er = bh * 0.5;
+      var anchoMax = colP - 26 - xBar - er * 2, fsN = Math.max(11, Math.min(16, rh * 0.36));
       var maxPts = 1; eq.forEach(function (e) { e.serie.forEach(function (s) { if (s.pts > maxPts) maxPts = s.pts; }); }); maxPts = Math.max(maxPts, 4);
-      /* jornada grande de fondo */
       var jn = Math.min(N - 1, Math.round(pos)), jl = jor[jn] || ("J" + (jn + 1));
-      cx.textAlign = "right"; cx.fillStyle = "rgba(255,255,255,.07)"; cx.font = "900 " + Math.min(H * 0.34, W * 0.42) + "px Inter,system-ui,sans-serif"; cx.fillText(jl, W - 10, H - 18);
+      /* jornada grande de fondo */
+      cx.textAlign = "right"; cx.fillStyle = "rgba(255,255,255,.06)"; cx.font = "900 " + Math.min(H * 0.34, W * 0.42) + "px Inter,system-ui,sans-serif"; cx.fillText(jl, W - 10, H - 52);
+      /* cabecera de la tabla */
+      cx.font = "800 11px Inter,system-ui,sans-serif"; cx.fillStyle = "rgba(255,255,255,.6)"; cx.textAlign = "left"; cx.fillText("Nº", 16, 20); cx.fillText("EQUIPO", 48, 20);
+      cx.textAlign = "right"; cx.fillText("PUNTOS", colP + 28, 20); cx.fillText("V-D", colV, 20);
+      cx.strokeStyle = "rgba(255,255,255,.18)"; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(8, cab0); cx.lineTo(W - 8, cab0); cx.stroke();
       /* línea de corte */
-      if (top > 0 && top < n) { var yc = mT + top * rh; cx.setLineDash([6, 6]); cx.strokeStyle = "rgba(70,220,140,.55)"; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(8, yc); cx.lineTo(W - 8, yc); cx.stroke(); cx.setLineDash([]);
-        cx.fillStyle = "rgba(70,220,140,.8)"; cx.font = "700 10px Inter,system-ui,sans-serif"; cx.textAlign = "left"; cx.fillText("TOP " + top, 10, yc - 3); }
+      if (top > 0 && top < n) { var yc = mT + top * rh; cx.setLineDash([6, 6]); cx.strokeStyle = "rgba(70,220,140,.6)"; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(8, yc); cx.lineTo(W - 8, yc); cx.stroke(); cx.setLineDash([]);
+        cx.fillStyle = "rgba(70,220,140,.9)"; cx.font = "800 10px Inter,system-ui,sans-serif"; cx.textAlign = "right"; cx.fillText("▲ ZONA TOP " + top, W - 10, yc - 4); }
       var L = eq.map(function (e) { return { e: e, s: interp(e, pos) }; }).sort(function (a, b) { return b.s.pos - a.s.pos; });
       L.forEach(function (o) {
-        var e = o.e, s = o.s, y = mT + (s.pos - 1) * rh, h = hue(e), mio = mioN && e.nombre.toLowerCase() === mioN;
-        var w = Math.max(6, anchoMax * (s.pts / maxPts)), x = izq + 6;
+        var e = o.e, s = o.s, y = mT + (s.pos - 1) * rh, h = hue(e), mio = mioN && e.nombre.toLowerCase() === mioN, ym = y + rh / 2, pp = Math.round(s.pos);
+        if (mio) { cx.fillStyle = "rgba(255,210,122,.12)"; cx.fillRect(4, y + 2, W - 8, rh - 4); }
+        /* puesto */
+        cx.beginPath(); cx.arc(24, ym, Math.min(15, rh * 0.36), 0, TAU); cx.fillStyle = pp <= top ? "rgba(46,200,120,.9)" : "rgba(255,255,255,.14)"; cx.fill();
+        cx.textAlign = "center"; cx.fillStyle = "#fff"; cx.font = "900 " + Math.max(12, rh * 0.32) + "px Inter,system-ui,sans-serif"; cx.fillText(String(pp), 24, ym + rh * 0.11);
         /* nombre */
-        cx.textAlign = "right"; cx.font = (mio ? "800 " : "600 ") + Math.max(10, Math.min(14, rh * 0.36)) + "px Inter,system-ui,sans-serif"; cx.fillStyle = mio ? "#ffd27a" : "#dfe8f2";
-        var nm = e.nombre, maxW = izq - 30; while (cx.measureText(nm).width > maxW && nm.length > 4) nm = nm.slice(0, -2); if (nm !== e.nombre) nm += "…";
-        cx.fillText(nm, izq, y + rh / 2 + 4);
-        /* número de puesto */
-        cx.textAlign = "left"; cx.font = "800 " + Math.max(10, rh * 0.3) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "rgba(255,255,255,.55)"; cx.fillText(String(Math.round(s.pos)), 10, y + rh / 2 + 4);
+        cx.textAlign = "left"; cx.font = (mio ? "900 " : "700 ") + fsN + "px Inter,system-ui,sans-serif"; cx.fillStyle = mio ? "#ffd27a" : "#fff";
+        var nm = e.nombre, maxW = izq - 52; while (cx.measureText(nm).width > maxW && nm.length > 4) nm = nm.slice(0, -2); if (nm !== e.nombre) nm += "…";
+        cx.fillText(nm, 48, ym + fsN * 0.35);
         /* barra */
-        var g = cx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, "hsl(" + h + ",65%,38%)"); g.addColorStop(1, "hsl(" + h + ",75%,55%)");
-        cx.fillStyle = g; rr(x, y + (rh - bh) / 2, w, bh, bh / 2); cx.fill();
-        if (mio) { cx.strokeStyle = "#ffd27a"; cx.lineWidth = 2; rr(x, y + (rh - bh) / 2, w, bh, bh / 2); cx.stroke(); }
-        if (s.sube || s.baja) { cx.fillStyle = s.sube ? "rgba(70,230,140,.9)" : "rgba(255,100,80,.9)"; cx.font = "800 " + Math.max(10, rh * 0.34) + "px Inter,system-ui,sans-serif"; cx.textAlign = "right"; cx.fillText(s.sube ? "▲" : "▼", x + w - bh - 8, y + rh / 2 + 4); }
-        /* escudo al final de la barra */
-        var im = imgs[e.nombre], er = bh * 0.5, ex = x + w, ey = y + rh / 2;
+        var w = Math.max(8, anchoMax * (s.pts / maxPts)), x = xBar;
+        var g = cx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, "hsl(" + h + ",60%,36%)"); g.addColorStop(1, "hsl(" + h + ",75%,52%)");
+        cx.fillStyle = g; rr(x, ym - bh / 2, w, bh, bh / 2); cx.fill();
+        if (s.sube || s.baja) { cx.fillStyle = s.sube ? "#6dffb0" : "#ff8a78"; cx.font = "900 " + Math.max(11, rh * 0.34) + "px Inter,system-ui,sans-serif"; cx.textAlign = "right"; cx.fillText(s.sube ? "▲" : "▼", colP + 2, ym + rh * 0.12); }
+        var im = imgs[e.nombre], ex = x + w, ey = ym;
         cx.beginPath(); cx.arc(ex, ey, er, 0, TAU); cx.fillStyle = "#fff"; cx.fill();
         if (im && im._ok) { try { cx.save(); cx.beginPath(); cx.arc(ex, ey, er - 1.5, 0, TAU); cx.clip(); var r = Math.min(2 * (er - 2) / im.width, 2 * (er - 2) / im.height); cx.drawImage(im, ex - im.width * r / 2, ey - im.height * r / 2, im.width * r, im.height * r); cx.restore(); } catch (x2) { cx.restore(); } }
         else { cx.fillStyle = "hsl(" + h + ",60%,35%)"; cx.font = "800 " + (er * 0.9) + "px Inter,system-ui,sans-serif"; cx.textAlign = "center"; cx.fillText(iniciales(e.nombre), ex, ey + er * 0.3); }
-        /* puntos */
-        cx.textAlign = "left"; cx.font = "800 " + Math.max(11, Math.min(16, rh * 0.4)) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#fff"; cx.fillText(Math.round(s.pts) + " pts", ex + er + 6, y + rh / 2 + 5);
+        /* columnas fijas: puntos y victorias-derrotas */
+        cx.textAlign = "right"; cx.fillStyle = "#fff"; cx.font = "900 " + Math.max(15, Math.min(22, rh * 0.5)) + "px Inter,system-ui,sans-serif"; cx.fillText(String(Math.round(s.pts)), colP + 28, ym + rh * 0.16);
+        cx.font = "700 " + Math.max(11, Math.min(15, rh * 0.34)) + "px Inter,system-ui,sans-serif"; cx.fillStyle = "#cfe0f2"; cx.fillText(s.v + "-" + s.d, colV, ym + rh * 0.14);
       });
-      /* etiqueta de jornada */
-      cx.textAlign = "left"; cx.font = "800 15px Inter,system-ui,sans-serif"; cx.fillStyle = "#ffd27a"; cx.fillText(jl + " / " + (jor[N - 1] || ("J" + N)), 10, H - 12);
+      /* pie: jornada y cómo se calcula */
+      cx.textAlign = "left"; cx.font = "900 17px Inter,system-ui,sans-serif"; cx.fillStyle = "#ffd27a"; cx.fillText("Jornada " + jl.replace(/^J/, "") + " de " + String(jor[N - 1] || ("J" + N)).replace(/^J/, ""), 10, H - 40);
+      cx.font = "600 11px Inter,system-ui,sans-serif"; cx.fillStyle = "rgba(255,255,255,.7)"; cx.fillText("Puntos: 2 por victoria y 1 por derrota.", 10, H - 22); cx.fillText("V-D: victorias y derrotas · Desempata la diferencia de puntos.", 10, H - 7);
     }
     function hue(e) { return e.tono != null ? e.tono : tono(e.nombre); }
     function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
@@ -100,7 +107,7 @@
     cerrar.onclick = fin; document.addEventListener("keydown", tecla); window.addEventListener("resize", medir);
     bPlay.onclick = function () { if (pos >= N - 1) { pos = 0; pausa = false; bPlay.textContent = "Pausa"; } else { pausa = !pausa; bPlay.textContent = pausa ? "▶ Seguir" : "Pausa"; } };
     bRe.onclick = function () { pos = 0; pausa = false; bPlay.textContent = "Pausa"; };
-    bVel.onclick = function () { vi = (vi + 1) % velOpc.length; vel = velOpc[vi]; bVel.textContent = "×" + vel; };
+    bVel.onclick = function () { vi = (vi + 1) % velOpc.length; vel = velOpc[vi]; bVel.textContent = "Velocidad ×" + vel; };
     rango.addEventListener("pointerdown", function () { arrastra = true; }); rango.addEventListener("pointerup", function () { arrastra = false; });
     rango.addEventListener("input", function () { pos = Math.round(+rango.value / 100 * 1) ; pos = +rango.value / 100; pausa = true; bPlay.textContent = "▶ Seguir"; });
     medir(); raf = requestAnimationFrame(function (t) { ultimo = t; bucle(t); });

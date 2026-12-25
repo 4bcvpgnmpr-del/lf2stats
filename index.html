@@ -6172,7 +6172,9 @@ function showJugadoraDetail(playerName) {
   { const bj = document.getElementById("btnInformeJug"); if (bj) bj.addEventListener("click", () => abrirInformeVisualJugadora(playerName)); }
   { const br = document.getElementById("btnRadarJug"); if (br) br.addEventListener("click", () => {
       const nombres = jugadoras.rows.map(r => r["Jugador"] && r["Jugador"].display).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
-      const ser = (n, col) => { const x = radarPerfil(n); return x ? { nombre: n, color: col, vals: x.vals, etq: x.etq, rank: x.rank } : null; };
+      const ser = (n, col) => { const x = radarPerfil(n); if (!x) return null;
+        const fl = jugadoras.rows.find(r => r["Jugador"] && r["Jugador"].display === n), eqn = fl && fl["Equipo"] ? fl["Equipo"].display : "";
+        return { nombre: n, color: col, vals: x.vals, etq: x.etq, rank: x.rank, foto: fl ? fotoJugadora(n, eqn, fl["FotoURL"] ? fl["FotoURL"].display : "") : "" }; };
       window.Radar.abrir({ titulo: "Radar · " + playerName, ejes: RADAR_EJES.map(e => e[0]), series: [ser(playerName, "#ff8a3d")].filter(Boolean), nombres, elegir: (n) => ser(n, "#37c8ff") });
     }); }
   { const bt = document.getElementById("btnTarjetaJug"); if (bt) bt.addEventListener("click", () => {
