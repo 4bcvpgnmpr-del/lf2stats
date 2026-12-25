@@ -3687,6 +3687,29 @@ function podioHtml(top, unidad, foto, ini) {
     <div class="hint" style="text-align:center;margin:4px 0 0;">${escapeHtml(unidad)} por partido</div>`;
 }
 
+
+/* Mapa de la liga: ciudad de cada equipo (clave = trozo del nombre, sin tildes ni mayúsculas) */
+const CIUDADES_EQUIPOS = [
+  ["ALCOBENDAS", "Alcobendas (Madrid)", 40.547, -3.642], ["MOSTOLES", "Móstoles (Madrid)", 40.322, -3.865], ["CANOE", "Madrid", 40.416, -3.703],
+  ["DISTRITO", "Madrid", 40.43, -3.69], ["POZUELO", "Pozuelo de Alarcón (Madrid)", 40.436, -3.813], ["COCHINILLO", "Segovia", 40.948, -4.119],
+  ["ADBA", "Avilés (Asturias)", 43.556, -5.925], ["CORTEGADA", "Galicia", 42.28, -8.08], ["ISLA BONITA", "La Palma (Canarias)", 28.683, -17.866],
+  ["LAS ROZAS", "Las Rozas (Madrid)", 40.493, -3.874], ["LAS ROSA", "Las Rozas (Madrid)", 40.493, -3.874], ["GIJON", "Gijón (Asturias)", 43.532, -5.661],
+  ["MAGEC", "Lanzarote (Canarias)", 29.04, -13.63], ["SPAR", "Gran Canaria (Canarias)", 28.1, -15.42]];
+function abrirMapaLiga() {
+  if (!window.Mapa) return;
+  const lim = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const nombres = [...new Set(((clasificacion && clasificacion.rows) || []).map(r => cellText(r, "Equipo")).filter(Boolean))];
+  const miN = miEquipo ? normalizarEquipo(equipoOficial(miEquipo)) : "";
+  const eqs = [], sin = [];
+  nombres.forEach(n => {
+    const L = lim(n), c = CIUDADES_EQUIPOS.find(x => L.includes(x[0]));
+    if (!c) { sin.push(n); return; }
+    eqs.push({ nombre: n, ciudad: c[1], lat: c[2], lon: c[3], mio: !!miN && normalizarEquipo(equipoOficial(n)) === miN });
+  });
+  if (!eqs.length) { alert("Todavía no hay equipos con ciudad en esta liga."); return; }
+  window.Mapa.abrir({ titulo: "Mapa de la liga", equipos: eqs, sinCiudad: sin });
+}
+
 function pintarLideresInicio() {
   const box = document.getElementById("dashTopScorers"); if (!box) return;
   if (!jugadoras || !jugadoras.rows.length) { box.className = "status"; box.textContent = "Sin datos todavia."; return; }
@@ -4018,7 +4041,8 @@ function renderClasificacion() {
   }
 
   box.className = brilloTabla ? "brillo" : "";
-  box.innerHTML = `<button class="brillo-btn${brilloTabla ? " on" : ""}" id="btnBrillo">✨ Brillo ${brilloTabla ? "(activado)" : ""}</button>` + html;
+  box.innerHTML = `<button class="brillo-btn${brilloTabla ? " on" : ""}" id="btnBrillo">✨ Brillo ${brilloTabla ? "(activado)" : ""}</button>${window.Mapa ? ` <button class="brillo-btn" id="btnMapaLiga">🗺 Mapa de la liga</button>` : ""}` + html;
+  { const bm = document.getElementById("btnMapaLiga"); if (bm) bm.addEventListener("click", abrirMapaLiga); }
   { const bb = document.getElementById("btnBrillo"); if (bb) bb.addEventListener("click", () => { brilloTabla = !brilloTabla; renderClasificacion(); }); }
   if (brilloTabla && !sortClasificacion.col) box.querySelectorAll(".table-scroll table tbody").forEach(tb => { [...tb.rows].slice(0, 4).forEach(tr => tr.classList.add("top4-brillo")); });
   box.querySelectorAll("th[data-col]").forEach(th => {
@@ -13878,7 +13902,7 @@ function renderMiEquipo0() {
         ${window.Quinteto ? `<button class="hi-btn" id="btnQuinteto">🏀 Quinteto</button>` : ""}
         <button class="hi-btn" id="informeVisualMi">📄 Informe PDF</button>
         <details class="me-mas"><summary class="hi-btn">⋯ Más</summary><div class="me-menu">
-          <button id="verPerfilEquipo">Ver perfil completo</button><button id="enviarMiEquipo">Enviar a mis jugadoras</button><button id="verQuintetosEquipo">Sus quintetos</button><button id="cambiarMiEquipo">Cambiar de equipo</button></div></details>
+          ${window.Mapa ? `<button id="verMapaLiga">🗺 Mapa y viajes</button>` : ""}<button id="verPerfilEquipo">Ver perfil completo</button><button id="enviarMiEquipo">Enviar a mis jugadoras</button><button id="verQuintetosEquipo">Sus quintetos</button><button id="cambiarMiEquipo">Cambiar de equipo</button></div></details>
       </div></div>
     <div class="me-kpis"><div><b class="${puesto && (+puesto || 99) <= 4 ? "ok" : "na"}">${puesto ? escapeHtml(puesto) + "º" : "–"}</b><span>Clasificación</span></div><div><b>${victorias}-${derrotasM}</b><span>Victorias-derrotas</span></div>
       <div><b class="${!prom ? "" : prom.dif >= 0 ? "ok" : "mal"}">${prom ? (prom.dif > 0 ? "+" : "") + meF1(prom.dif) : "–"}</b><span>Dif. de puntos por partido</span></div><div><b>${prom ? meF1(prom.pf) : "–"}</b><span>Puntos por partido</span></div></div>`;
@@ -13901,7 +13925,7 @@ function renderMiEquipo0() {
   const cambiar = document.getElementById("cambiarMiEquipo");
   if (cambiar) cambiar.addEventListener("click", () => guardarMiEquipo(""));
 
-  { const bq = document.getElementById("btnQuinteto"); if (bq) bq.addEventListener("click", abrirQuinteto); }
+  { const bq = document.getElementById("btnQuinteto"); if (bq) bq.addEventListener("click", abrirQuinteto); const bmp = document.getElementById("verMapaLiga"); if (bmp) bmp.addEventListener("click", abrirMapaLiga); }
   box.querySelectorAll(".me-j").forEach(c => c.addEventListener("click", (e) => { if (e.target.closest(".rank-name")) return; const n = c.querySelector(".rank-name"); if (n) showJugadoraDetail(n.getAttribute("data-player")); }));
   box.querySelectorAll(".me-menu button").forEach(b => b.addEventListener("click", () => { const d = b.closest("details"); if (d) d.open = false; }));
   const btnIVMi = document.getElementById("informeVisualMi");
@@ -19368,5 +19392,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 <script src="radar.js"></script>
 <script src="quinteto.js"></script>
 <script src="jornada.js"></script>
+<script src="mapa.js"></script>
 </body>
 </html>
