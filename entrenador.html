@@ -992,7 +992,11 @@ async function cargarTodo() {
   D.jugadas = j; D.playbooks = pb; D.ejercicios = ej; D.planes = pl; D.archivos = ar; D.carpetas = ca;
   D.comparte = []; if (!SOY_AYU && !OFFLINE) { try { const rc = await nube.from("ayudante_comparte").select("*"); if (!rc.error) D.comparte = rc.data || []; } catch (e) { /* sin la tabla: nada compartido */ } }
   if (OFFLINE) { const snap = await kv.get(snapK()); if (snap) { Object.keys(D).forEach(k => { D[k] = snap[k] || []; }); puedeEscribir = false; } }
-  else kv.put(snapK(), { jugadas: j, playbooks: pb, ejercicios: ej, planes: pl, archivos: ar, carpetas: ca, t: Date.now() });
+  else {
+    kv.put(snapK(), { jugadas: j, playbooks: pb, ejercicios: ej, planes: pl, archivos: ar, carpetas: ca, t: Date.now() });
+    /* el Modo partido (pizarra) usa su propia copia: se la dejamos al día para que abra sin internet aunque no se haya abierto antes con red */
+    if (j && j.length) { kv.put("partido_jugadas", j); const em = sfEmail(); if (em) kv.put("partido_jugadas@" + em, j); }
+  }
   contadores();
 }
 function contadores() {
