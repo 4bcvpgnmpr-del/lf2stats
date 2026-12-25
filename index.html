@@ -17807,29 +17807,52 @@ function pintarQuintetosPartido() {
 function marchaMarcadorHtml(partidoId, nombreL, nombreV) {
   const d = datosCuartos(partidoId, nombreL, nombreV);
   if (!d || d.cuartos.length < 2) return "";
-  let aL = 0, aV = 0; const pts = [{ q: "Inicio", dif: 0, l: 0, v: 0 }];
-  d.cuartos.forEach((c, i) => { const rl = d.local[i], rv = d.visitante[i]; if (!rl || !rv) return; aL += d.num(rl, "PT") || 0; aV += d.num(rv, "PT") || 0; pts.push({ q: c <= 4 ? "Q" + c : "Pr" + (c - 4), dif: aL - aV, l: aL, v: aV }); });
+  let aL = 0, aV = 0; const pts = [{ q: "Inicio", dif: 0, l: 0, v: 0, ql: 0, qv: 0 }];
+  d.cuartos.forEach((c, i) => { const rl = d.local[i], rv = d.visitante[i]; if (!rl || !rv) return; const ql = d.num(rl, "PT") || 0, qv = d.num(rv, "PT") || 0; aL += ql; aV += qv; pts.push({ q: c <= 4 ? "Q" + c : "Pr" + (c - 4), dif: aL - aV, l: aL, v: aV, ql, qv }); });
   if (pts.length < 3) return "";
-  const W = 480, H = 230, L = 40, R = 16, T = 28, B = 38, m = Math.max(5, ...pts.map(x => Math.abs(x.dif))) + 2;
+  const W = (window.innerWidth || 1000) < 560 ? 400 : 640, H = 300, L = 46, R = 24, T = 46, B = 46, m = Math.max(8, ...pts.map(x => Math.abs(x.dif))) + 4;
   const X = (i) => L + i * (W - L - R) / (pts.length - 1), Y = (v) => T + (m - v) * (H - T - B) / (2 * m), y0 = Y(0);
-  const linea = pts.map((x, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.dif).toFixed(1)).join(" ");
-  const area = linea + ` L${X(pts.length - 1).toFixed(1)} ${y0.toFixed(1)} L${X(0).toFixed(1)} ${y0.toFixed(1)} Z`;
-  const cL = "#e8590c", cV = "#3a7bd5", idc = "mc" + Math.random().toString(36).slice(2, 7);
-  const puntos = pts.map((x, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.dif).toFixed(1)}" r="6.5" fill="#fff" stroke="${x.dif >= 0 ? cL : cV}" stroke-width="3.5"/>
-    <text x="${X(i).toFixed(1)}" y="${(Y(x.dif) + (x.dif >= 0 ? -13 : 22)).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="800" fill="currentColor">${x.dif > 0 ? "+" : ""}${x.dif}</text>
-    <text x="${X(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="14" fill="currentColor" fill-opacity=".65">${x.q}</text>`).join("");
+  const cL = "#e8590c", cV = "#3a7bd5", id = "mc" + Math.random().toString(36).slice(2, 7);
+  /* curva suave (Catmull-Rom → Bézier) */
+  const P = pts.map((x, i) => [X(i), Y(x.dif)]);
+  const suave = P.map((p, i) => { if (!i) return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`; const p0 = P[i - 2] || P[i - 1], p1 = P[i - 1], p2 = p, p3 = P[i + 1] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    return `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`; }).join(" ");
+  const area = suave + ` L${X(pts.length - 1).toFixed(1)} ${y0.toFixed(1)} L${X(0).toFixed(1)} ${y0.toFixed(1)} Z`;
+  const paso = m > 40 ? 20 : m > 20 ? 10 : 5, marcas = []; for (let v = -Math.floor(m / paso) * paso; v <= m; v += paso) marcas.push(v);
+  const rejilla = marcas.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="currentColor" stroke-opacity="${v === 0 ? 0.5 : 0.1}" stroke-width="${v === 0 ? 2 : 1}" ${v === 0 ? "" : 'stroke-dasharray="4 5"'}/><text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".55">${v > 0 ? "+" + v : v}</text>`).join("");
+  const bandas = pts.slice(1).map((x, i) => i % 2 === 0 ? `<rect x="${X(i).toFixed(1)}" y="${T - 14}" width="${(X(i + 1) - X(i)).toFixed(1)}" height="${H - B - T + 14}" fill="currentColor" fill-opacity=".035"/>` : "").join("");
   const maxL = pts.reduce((a, x) => x.dif > a.dif ? x : a, pts[0]), maxV = pts.reduce((a, x) => x.dif < a.dif ? x : a, pts[0]);
-  const final = pts[pts.length - 1], dec = (() => { for (let i = pts.length - 1; i > 0; i--) { if (Math.sign(pts[i].dif) !== Math.sign(final.dif) || pts[i].dif === 0) return pts[i + 1] ? pts[i + 1].q : pts[i].q; } return "Q1"; })();
-  const cortos = (n) => String(n || "").length > 20 ? String(n).slice(0, 19) + "…" : n;
-  return `<div class="panel" style="margin-top:16px;"><h3 style="margin-top:0;">Quién iba ganando</h3>
+  const idxMax = maxL.dif >= -maxV.dif ? pts.indexOf(maxL) : pts.indexOf(maxV), lider = pts[idxMax].dif;
+  const puntos = pts.map((x, i) => { const col = x.dif > 0 ? cL : x.dif < 0 ? cV : "#8a94a3", cy = Y(x.dif), arriba = x.dif >= 0, ty = cy + (arriba ? -22 : 34), txt = (x.dif > 0 ? "+" : "") + x.dif, w = 12 + txt.length * 9;
+    return `<g><circle cx="${X(i).toFixed(1)}" cy="${cy.toFixed(1)}" r="9" fill="var(--white)" stroke="${col}" stroke-width="4.5"/>
+      <rect x="${(X(i) - w / 2).toFixed(1)}" y="${(ty - 17).toFixed(1)}" width="${w}" height="24" rx="12" fill="${col}"/><text x="${X(i).toFixed(1)}" y="${(ty).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">${txt}</text>
+      <text x="${X(i).toFixed(1)}" y="${H - 16}" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor" fill-opacity=".7">${x.q}</text></g>`; }).join("");
+  const cen = pts[idxMax], etqMax = lider !== 0 ? `<g><text x="${X(idxMax).toFixed(1)}" y="${(Y(lider) + (lider > 0 ? -50 : 62)).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="800" fill="${lider > 0 ? cL : cV}">MÁXIMA VENTAJA</text></g>` : "";
+  const final = pts[pts.length - 1], q = pts.slice(1), gL = q.filter(x => x.ql > x.qv).length, gV = q.filter(x => x.qv > x.ql).length;
+  const dec = (() => { for (let i = pts.length - 1; i > 0; i--) { if (Math.sign(pts[i].dif) !== Math.sign(final.dif)) return pts[i + 1] ? pts[i + 1].q : pts[i].q; } return "Q1"; })();
+  const cambios = pts.slice(1).reduce((n, x, i) => n + (Math.sign(x.dif) !== 0 && Math.sign(pts[i].dif) !== 0 && Math.sign(x.dif) !== Math.sign(pts[i].dif) ? 1 : 0), 0);
+  const ganador = final.dif > 0 ? nombreL : final.dif < 0 ? nombreV : "";
+  const ficha = (ico, t, v) => `<div class="mc-k"><span>${ico}</span><div><b>${v}</b><small>${t}</small></div></div>`;
+  const cuartos = q.map(x => { const gl = x.ql > x.qv, gv = x.qv > x.ql; return `<div class="mc-q"><b>${x.q}</b><span class="${gl ? "gL" : ""}">${x.ql}</span><i>–</i><span class="${gv ? "gV" : ""}">${x.qv}</span></div>`; }).join("");
+  return `<style>.mc-cab{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:6px;} .mc-eq{display:flex;align-items:center;gap:8px;font-weight:800;min-width:0;line-height:1.15;font-size:14px;} .mc-eq.v{justify-content:flex-end;text-align:right;} .mc-eq.l{color:${cL};} .mc-eq.v{color:${cV};}
+    .mc-sc{font-size:30px;font-weight:900;letter-spacing:-1px;white-space:nowrap;color:var(--ink);} .mc-sc em{font-style:normal;opacity:.35;margin:0 4px;}
+    .mc-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px;} .mc-k{display:flex;gap:10px;align-items:center;border:1px solid var(--wood-line);border-radius:12px;padding:8px 10px;background:var(--suave);} .mc-k>span{font-size:20px;} .mc-k b{display:block;font-size:14px;line-height:1.2;} .mc-k small{color:var(--ink-soft);font-size:11.5px;}
+    .mc-qs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;} .mc-q{flex:1;min-width:84px;border:1px solid var(--wood-line);border-radius:12px;padding:7px 8px;text-align:center;} .mc-q b{display:block;font-size:11px;letter-spacing:.06em;color:var(--ink-soft);margin-bottom:2px;} .mc-q span{font-size:18px;font-weight:800;opacity:.55;} .mc-q span.gL{color:${cL};opacity:1;} .mc-q span.gV{color:${cV};opacity:1;} .mc-q i{font-style:normal;opacity:.3;margin:0 3px;}
+    @media (max-width:560px){.mc-cab{grid-template-columns:1fr 1fr;} .mc-sc{grid-column:1 / -1;order:-1;text-align:center;}}</style>
+    <div class="panel" style="margin-top:16px;"><h3 style="margin-top:0;">Quién iba ganando</h3>
+    <div class="mc-cab"><div class="mc-eq l">${escudoImgHtml(nombreL, 34)}<span>${escapeHtml(nombreL)}</span></div><div class="mc-sc">${final.l}<em>–</em>${final.v}</div><div class="mc-eq v"><span>${escapeHtml(nombreV)}</span>${escudoImgHtml(nombreV, 34)}</div></div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;color:var(--ink);" role="img" aria-label="Diferencia de marcador al final de cada cuarto">
-      <defs><clipPath id="${idc}a"><rect x="${L}" y="${T}" width="${W - L - R}" height="${(y0 - T).toFixed(1)}"/></clipPath><clipPath id="${idc}b"><rect x="${L}" y="${y0.toFixed(1)}" width="${W - L - R}" height="${(H - B - y0).toFixed(1)}"/></clipPath></defs>
-      <path d="${area}" fill="${cL}" fill-opacity=".22" clip-path="url(#${idc}a)"/><path d="${area}" fill="${cV}" fill-opacity=".22" clip-path="url(#${idc}b)"/>
-      <line x1="${L}" x2="${W - R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="currentColor" stroke-opacity=".4" stroke-width="2"/>
-      <text x="${L - 6}" y="${(T + 10).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="${cL}">▲</text><text x="${L - 6}" y="${(H - B).toFixed(1)}" text-anchor="end" font-size="12" font-weight="800" fill="${cV}">▼</text>
-      <path d="${linea}" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>${puntos}</svg>
-    <div class="hint" style="margin:6px 0 0;"><b style="color:${cL};">▲ Por encima: gana ${escapeHtml(cortos(nombreL))}</b> · <b style="color:${cV};">▼ Por debajo: gana ${escapeHtml(cortos(nombreV))}</b></div>
-    <div class="hint" style="margin:4px 0 0;">${maxL.dif > 0 ? `Máxima ventaja de ${escapeHtml(cortos(nombreL))}: +${maxL.dif} (${maxL.q}). ` : ""}${maxV.dif < 0 ? `Máxima ventaja de ${escapeHtml(cortos(nombreV))}: +${-maxV.dif} (${maxV.q}). ` : ""}${final.dif === 0 ? "Acabó empatado a los cuartos." : `Se decidió a partir del ${dec}.`}</div></div>`;
+      <defs><clipPath id="${id}a"><rect x="${L}" y="0" width="${W - L - R}" height="${y0.toFixed(1)}"/></clipPath><clipPath id="${id}b"><rect x="${L}" y="${y0.toFixed(1)}" width="${W - L - R}" height="${H}"/></clipPath>
+        <linearGradient id="${id}ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${cL}" stop-opacity=".55"/><stop offset="1" stop-color="${cL}" stop-opacity=".05"/></linearGradient>
+        <linearGradient id="${id}gb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${cV}" stop-opacity=".55"/><stop offset="1" stop-color="${cV}" stop-opacity=".05"/></linearGradient></defs>
+      ${bandas}${rejilla}
+      <path d="${area}" fill="url(#${id}ga)" clip-path="url(#${id}a)"/><path d="${area}" fill="url(#${id}gb)" clip-path="url(#${id}b)"/>
+      <path d="${suave}" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="9" stroke-linecap="round"/><path d="${suave}" fill="none" stroke="currentColor" stroke-opacity=".85" stroke-width="3.5" stroke-linecap="round"/>
+            ${etqMax}${puntos}</svg>
+    <div class="hint" style="margin:2px 0 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;"><b style="color:${cL};">▲ Por encima de la línea: va ganando ${escapeHtml(nombreL)}</b><b style="color:${cV};">▼ Por debajo: va ganando ${escapeHtml(nombreV)}</b></div>
+    <div class="mc-qs">${cuartos}</div>
+    <div class="mc-ks">${ficha("🏆", "Cuartos ganados", `${gL} – ${gV}`)}${ficha("📈", "Máxima ventaja de " + String(lider > 0 ? nombreL : nombreV).replace(/\s+/g, " ").slice(0, 24), lider === 0 ? "Siempre igualados" : `+${Math.abs(lider)} (${cen.q})`)}${ficha("🔀", "Cambios de líder", String(cambios))}${ficha("⏱", ganador ? "Se decidió a partir del" : "Resultado", ganador ? dec : "Empate")}</div></div>`;
 }
 
 function bloqueCuartos(partidoId, nombreL, nombreV) {
