@@ -14,7 +14,20 @@
     base: { a: "#4aa3df", b: "#1f5f95", c: "#0f2f4d", txt: "#ffffff", sub: "rgba(255,255,255,.75)", brillo: "rgba(200,235,255,.45)" }
   };
   function iniciales(n) { var p = String(n || "").replace(/,/g, " ").split(/\s+/).filter(Boolean); return ((p[0] || "?")[0] + ((p[1] || "")[0] || "")).toUpperCase(); }
-  function cargar(src) { return new Promise(function (ok) { if (!src) return ok(null); var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); }
+  /* Carga una imagen intentando que se pueda exportar: 1) directa, 2) a través de un proxy de imágenes con CORS, 3) solo para verla (entonces no se puede exportar). */
+  function intento(src, cors) { return new Promise(function (ok) { var im = new Image(); if (cors) im.crossOrigin = "anonymous"; im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = src; }); }
+  function cargar(src) {
+    if (!src) return Promise.resolve(null);
+    if (/^(data|blob):/.test(src)) return intento(src, false).then(function (im) { return im ? { img: im, ok: true } : null; });
+    return intento(src, true).then(function (im) {
+      if (im) return { img: im, ok: true };
+      var prox = "https://wsrv.nl/?url=" + encodeURIComponent(src.replace(/^https?:\/\//, ""));
+      return intento(prox, true).then(function (im2) {
+        if (im2) return { img: im2, ok: true };
+        return intento(src, false).then(function (im3) { return im3 ? { img: im3, ok: false } : null; });
+      });
+    });
+  }
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   function ajusta(c, txt, maxW, tam, peso) { var t = tam; do { c.font = peso + " " + t + "px Inter,system-ui,sans-serif"; t -= 2; } while (c.measureText(txt).width > maxW && t > 18); }
 
@@ -78,10 +91,12 @@
     raiz.appendChild(esc); raiz.appendChild(fila); raiz.appendChild(msg); document.body.appendChild(raiz);
     var prev = document.body.style.overflow; document.body.style.overflow = "hidden";
     var cvFinal = null, sinFoto = false;
+    var recursos = [null, null];
     Promise.all([cargar(op.foto), cargar(op.escudo)]).then(function (r) {
-      sinFoto = !!op.foto && !r[0];
-      cvFinal = dibujar(op, r[0], r[1]); img.width = W; img.height = H; img.getContext("2d").drawImage(cvFinal, 0, 0);
-      if (sinFoto) msg.textContent = "La foto no se puede incluir en la imagen; se usan las iniciales.";
+      recursos = r; var f = r[0] && r[0].img, e = r[1] && r[1].img;
+      cvFinal = dibujar(op, f, e); img.width = W; img.height = H; img.getContext("2d").drawImage(cvFinal, 0, 0);
+      if (op.foto && !r[0]) msg.textContent = "No se pudo cargar la foto: se usan las iniciales.";
+      else if ((r[0] && !r[0].ok) || (r[1] && !r[1].ok)) msg.textContent = "Esta foto viene de una web que no permite guardarla en la imagen: se verá aquí, pero al guardar saldrá sin foto.";
     });
     function fin() { document.removeEventListener("keydown", tecla); document.body.style.overflow = prev; if (raiz.parentNode) raiz.parentNode.removeChild(raiz); }
     function tecla(e) { if (e.key === "Escape") fin(); }
@@ -94,7 +109,13 @@
     }
     function reposo() { tarj.style.transform = "none"; brillo.style.opacity = "0"; }
     raiz.addEventListener("pointermove", mover); raiz.addEventListener("pointerleave", reposo); raiz.addEventListener("pointerup", function (e) { if (e.pointerType !== "mouse") reposo(); });
-    function blob() { return new Promise(function (ok) { try { cvFinal.toBlob(function (b) { ok(b); }, "image/png"); } catch (e) { ok(null); } }); }
+    function blob() { return new Promise(function (ok) {
+      var f = recursos[0], e = recursos[1];
+      var intentar = function (cv, siFalla) { try { cv.toBlob(function (b) { if (b) ok(b); else siFalla(); }, "image/png"); } catch (x) { siFalla(); } };
+      intentar(cvFinal, function () { /* lienzo "manchado" por una imagen sin permiso: se rehace sin esa imagen */
+        var cv2 = dibujar(op, f && f.ok ? f.img : null, e && e.ok ? e.img : null); intentar(cv2, function () { ok(null); });
+      });
+    }); }
     var nombreArch = "tarjeta-" + String(op.nombre || "jugadora").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase() + ".png";
     bG.onclick = function () { blob().then(function (b) { if (!b) { msg.textContent = "No se pudo crear la imagen."; return; } var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nombreArch; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }); };
     bC.onclick = function () { blob().then(function (b) { if (!b) { msg.textContent = "No se pudo crear la imagen."; return; } var f = new File([b], nombreArch, { type: "image/png" }); var d = { files: [f], title: op.nombre || "Tarjeta" }; if (navigator.canShare && !navigator.canShare(d)) { bG.click(); return; } navigator.share(d).catch(function () { /* cancelado */ }); }); };
