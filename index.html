@@ -2054,6 +2054,52 @@ details.fx .tarjeta-fichaje .p-cab>img.foto, details.fx .tarjeta-fichaje .p-cab>
 .fx-mini .acc{display:flex;gap:6px;} .fx-mini .acc button{flex:1;border:1px solid var(--wood-line);background:var(--white);border-radius:8px;padding:5px 0;font-weight:800;cursor:pointer;}
 .fx-mini .acc button:disabled{opacity:.3;cursor:default;} .fx-mini .acc .ver{flex:2;background:var(--suave);}
 .fx-vacio{font-size:12px;color:var(--ink-soft);text-align:center;padding:10px 0;}
+
+/* Inicio renovado */
+.hi-hero{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;border-radius:18px;padding:18px 20px;margin-bottom:18px;
+  background:color-mix(in srgb,var(--orange) 11%,var(--white));border:1px solid color-mix(in srgb,var(--orange) 38%,var(--white));}
+.hi-hero small.k{font-weight:800;letter-spacing:.9px;font-size:11px;color:var(--orange-dark);display:block;}
+.hi-vs{display:flex;align-items:center;justify-content:space-around;gap:10px;margin:12px 0;}
+.hi-eq{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;flex:1;min-width:0;} .hi-eq b{font-size:14.5px;line-height:1.2;color:var(--ink);}
+.hi-vs .sep{font-weight:900;color:var(--orange-dark);font-size:16px;}
+.hi-esc{width:62px;height:62px;border-radius:50%;background:var(--white);border:1px solid color-mix(in srgb,var(--orange) 38%,var(--white));display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:26px;}
+.hi-esc img{width:100%;height:100%;object-fit:contain;padding:7px;box-sizing:border-box;}
+.hi-fila{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.hi-cd{display:flex;gap:7px;} .hi-cd div{background:var(--white);border-radius:9px;padding:5px 10px;text-align:center;min-width:48px;}
+.hi-cd b{display:block;font-size:21px;line-height:1.15;color:var(--ink);} .hi-cd span{font-size:11px;color:var(--orange-dark);font-weight:700;}
+.hi-info{font-size:13px;color:var(--ink);font-weight:600;}
+.hi-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+.hi-btn{border:1.5px solid var(--wood-line);background:var(--white);color:var(--ink);border-radius:10px;padding:8px 14px;font-weight:700;cursor:pointer;}
+.hi-btn.pri{background:var(--orange);border-color:var(--orange);color:#fff;}
+.hi-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start;} .hi-kp div{background:var(--white);border-radius:11px;padding:9px 12px;}
+.hi-kp b{display:block;font-size:24px;font-weight:800;line-height:1.1;letter-spacing:-.5px;color:var(--ink);} .hi-kp span{font-size:11.5px;color:var(--ink-soft);}
+.hi-racha{display:flex;align-items:center;gap:5px;margin-top:10px;grid-column:1 / -1;} .hi-racha .t{font-size:12px;color:var(--ink-soft);margin-left:6px;}
+.hi-racha .vd{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;} .hi-racha .vd.v{background:#2f9e6b;} .hi-racha .vd.d{background:#d64545;}
+@media (max-width:760px){.hi-hero{grid-template-columns:1fr;}}
+.hi-cl{display:grid;grid-template-columns:30px 1fr auto 52px;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;}
+.hi-cl.me{background:color-mix(in srgb,var(--orange) 14%,var(--white));font-weight:800;}
+.hi-cl .po{text-align:center;font-weight:800;border-radius:7px;padding:1px 0;background:var(--suave);} .hi-cl .po.t{background:#dff3e7;color:#14633f;}
+[data-tema="oscuro"] .hi-cl .po.t{background:#18432f;color:#8fe3c4;}
+.hi-cl .nm{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;}
+.hi-cl .pt{font-weight:800;text-align:right;} .hi-cl .fl{text-align:right;font-weight:800;font-size:13px;} .hi-up{color:#1f8a55;} .hi-dn{color:#d64545;} .hi-ig{color:var(--ink-soft);}
+.hi-sep{text-align:center;color:var(--ink-soft);letter-spacing:4px;line-height:.8;}
+.hi-res{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}
+.hi-r{border:1px solid var(--wood-line);border-radius:12px;padding:10px 12px;background:var(--white);} .hi-r.me{border:2px solid var(--orange);}
+.hi-r .j{font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;font-weight:700;}
+.hi-rl{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;} .hi-rl span.n{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.hi-rl b{font-size:17px;} .hi-rl.lo{color:var(--ink-soft);} .hi-rl.lo b{font-weight:500;}
+.hi-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;} .hi-tabs button{border:1.5px solid var(--wood-line);background:var(--white);color:var(--ink);border-radius:999px;padding:6px 15px;font-weight:700;cursor:pointer;}
+.hi-tabs button.on{background:var(--ink);color:var(--white);border-color:var(--ink);}
+.hi-lid{display:grid;grid-template-columns:150px 1fr;gap:16px;} @media (max-width:640px){.hi-lid{grid-template-columns:1fr;}}
+.hi-top1{border-radius:14px;padding:14px;text-align:center;background:color-mix(in srgb,#f2b457 22%,var(--white));border:1px solid color-mix(in srgb,#f2b457 60%,var(--white));}
+.hi-top1 .ph{width:84px;height:84px;border-radius:50%;margin:0 auto 8px;border:3px solid #f2b457;overflow:hidden;background:var(--white);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:var(--ink-soft);}
+.hi-top1 .ph img{width:100%;height:100%;object-fit:cover;object-position:top;}
+.hi-top1 .v{display:block;font-size:30px;font-weight:800;letter-spacing:-1px;color:var(--ink);line-height:1.1;} .hi-top1 small{color:var(--ink-soft);font-size:12px;} .hi-top1 .rank-name{display:block;font-weight:800;margin-top:6px;cursor:pointer;}
+.hi-ll .l{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--wood-line);} .hi-ll .l:last-child{border:0;}
+.hi-ll .l .rank-name{cursor:pointer;font-weight:700;} .hi-ll .l .rank-name .team{font-size:12px;color:var(--ink-soft);font-weight:400;margin-left:6px;}
+.hi-ll .bar{grid-column:2 / 4;height:5px;border-radius:3px;background:var(--suave);overflow:hidden;} .hi-ll .bar i{display:block;height:100%;background:var(--orange);transition:width .6s ease;}
+@media (prefers-reduced-motion:reduce){.hi-ll .bar i{transition:none;}}
+@media (max-width:640px){.hi-cl{grid-template-columns:26px 1fr auto 36px;gap:6px;padding:8px 6px;} .hi-cl .nm{gap:6px;}}
 </style>
 <style id="sfTemaCss">
 html.oscuro{filter:invert(1) hue-rotate(180deg);background:#fff}
@@ -2147,16 +2193,23 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
 
   <section id="view-inicio" class="view">
     <div id="dashHero"></div>
-    <div class="kpi-grid" id="kpiGrid">
-      <div class="status">Cargando resumen de la competicion...</div>
+    <div class="section-block">
+      <h2 class="section-title">Clasificación</h2>
+      <div class="panel"><div id="dashClasif" class="status">Cargando...</div></div>
     </div>
     <div class="section-block">
-      <h2 class="section-title">Ultimos resultados</h2>
+      <h2 class="section-title">Últimos resultados</h2>
       <div class="panel"><div id="dashResultados" class="status">Cargando...</div></div>
     </div>
     <div class="section-block">
-      <h2 class="section-title">Lider anotadora</h2>
+      <h2 class="section-title">Líderes de la liga</h2>
       <div class="panel"><div id="dashTopScorers" class="status">Cargando...</div></div>
+    </div>
+    <div class="section-block">
+      <h2 class="section-title">La liga en cifras</h2>
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="status">Cargando resumen de la competicion...</div>
+      </div>
     </div>
   </section>
 
@@ -3486,56 +3539,99 @@ function renderDashboard() {
   grid.innerHTML = html;
   pintarHeroInicio();
 
-  const resultBox = document.getElementById("dashResultados");
+  try { pintarClasifInicio(); } catch (e) { console.warn("Inicio clasificación:", e); }
+  try { pintarResultadosInicio(); } catch (e) { console.warn("Inicio resultados:", e); }
+  try { pintarLideresInicio(); } catch (e) { console.warn("Inicio líderes:", e); }
+}
+
+/* ============================================================
+   INICIO: clasificación pequeña, resultados en tarjetas y líderes con pestañas
+   ============================================================ */
+function irAVista(v) { const b = document.querySelector('#mainNav button[data-view="' + v + '"]'); if (b) b.click(); else showView(v); }
+
+function pintarClasifInicio() {
+  const box = document.getElementById("dashClasif"); if (!box) return;
+  if (!clasificacion || !clasificacion.rows || !clasificacion.rows.length) { box.className = "status"; box.textContent = "Clasificación no disponible todavía."; return; }
+  const tieneGrupo = clasificacion.cols.some(c => c.label === "Grupo");
+  const of = (n) => normalizarEquipo(equipoOficial(n));
+  const miF = miEquipo ? clasificacion.rows.find(r => of(cellText(r, "Equipo")) === of(miEquipo)) : null;
+  let grupo = "";
+  if (tieneGrupo) grupo = grupoActivo || (miF ? cellText(miF, "Grupo") : "") || cellText(clasificacion.rows[0], "Grupo");
+  let rows = clasificacion.rows.filter(r => !tieneGrupo || cellText(r, "Grupo") === grupo);
+  const ord = (r) => parseSpanishNumber(cellText(r, "Po")) ?? 999;
+  rows = rows.slice().sort((a, b) => ord(a) - ord(b));
+  const nombres = rows.map(r => cellText(r, "Equipo")).filter(Boolean);
+  let D = null; try { if (resultados && nombres.length >= 3) D = carreraDatos(nombres); } catch (e) { D = null; }
+  const colPts = ["Pts", "Puntos", "PTS", "Pt"].find(l => clasificacion.cols.some(c => c.label === l));
+  const info = (r, i) => { const e = cellText(r, "Equipo"); let pts = colPts ? cellText(r, colPts) : "", fl = "";
+    if (D && D.series[e]) { const sr = D.series[e], n = sr.length; if (!pts && n) pts = String(sr[n - 1].pts); if (n > 1) { const d = sr[n - 2].pos - sr[n - 1].pos; fl = d > 0 ? `<span class="hi-up">▲ ${d}</span>` : d < 0 ? `<span class="hi-dn">▼ ${-d}</span>` : `<span class="hi-ig">=</span>`; } }
+    return { e, pts, fl, po: cellText(r, "Po") || String(i + 1) }; };
+  const fila = (r, i) => { const x = info(r, i), me = miEquipo && of(x.e) === of(miEquipo), top = (+x.po || 99) <= 4;
+    return `<div class="hi-cl${me ? " me" : ""}"><span class="po${top ? " t" : ""}">${escapeHtml(x.po)}</span><span class="nm" data-team="${escapeAttr(x.e)}">${escudoImgHtml(x.e, 22)}${escapeHtml(x.e)}</span><span class="pt">${x.pts ? escapeHtml(x.pts) + " pts" : ""}</span><span class="fl">${x.fl}</span></div>`; };
+  let sel = rows.slice(0, 5).map(fila);
+  const idxMio = miF ? rows.findIndex(r => r === miF) : -1;
+  if (idxMio >= 5) { sel.push(`<div class="hi-sep">···</div>`); sel.push(fila(rows[idxMio], idxMio)); }
+  const tit = tieneGrupo && grupo ? "Grupo " + grupo : "Clasificación";
+  const botones = [];
+  if (window.Carrera && D && nombres.length >= 3) botones.push(`<button class="hi-btn" id="hiCarrera">🏁 Ver la carrera</button>`);
+  if (window.Jornada && D && D.partidos && D.partidos.length) botones.push(`<button class="hi-btn" id="hiJornada">📋 Resumen de la jornada</button>`);
+  botones.push(`<button class="hi-btn" id="hiClasi">Clasificación completa</button>`);
+  box.className = "";
+  box.innerHTML = `<div class="hint" style="margin:0 0 6px;font-weight:700;">${escapeHtml(tit)}${D ? " · flechas: cambio respecto a la jornada anterior" : ""}</div>${sel.join("")}<div class="hi-btns">${botones.join("")}</div>`;
+  box.querySelectorAll("[data-team]").forEach(el => el.addEventListener("click", () => showEquipoDetail(el.getAttribute("data-team"))));
+  const bc = box.querySelector("#hiCarrera"); if (bc) bc.addEventListener("click", () => abrirCarrera(nombres, tit));
+  const bj = box.querySelector("#hiJornada"); if (bj) bj.addEventListener("click", () => abrirResumenJornada(nombres, tit, bj));
+  box.querySelector("#hiClasi").addEventListener("click", () => irAVista("clasificacion"));
+}
+
+function pintarResultadosInicio() {
+  const resultBox = document.getElementById("dashResultados"); if (!resultBox) return;
   const jugados = resultados ? resultados.rows.filter(r => r["Jugado"] && r["Jugado"].display === "Si" &&
     (!grupoActivo || (r["Grupo"] && r["Grupo"].display === grupoActivo))) : [];
-  if (!jugados.length) {
-    resultBox.className = "status";
-    resultBox.textContent = "Sin partidos jugados todavia.";
-  } else {
-    const ultimos = jugados.slice(-6).reverse();
-    resultBox.className = "";
-    resultBox.innerHTML = ultimos.map(g => {
-      const local = cellText(g, "Local");
-      // Si la FEB pegó los dos nombres en una sola casilla, se separan aqui
-      let visitante = cellText(g, "Visitante");
-      if (!visitante && local.includes(" - ")) {
-        const partes = local.split(" - ");
-        visitante = partes.slice(1).join(" - ").trim();
-      }
-      const localNombre = (!cellText(g, "Visitante") && local.includes(" - ")) ? local.split(" - ")[0].trim() : local;
-      const pid = g["PartidoID"] ? g["PartidoID"].display : "";
-      return `
-      <div class="dash-result">
-        <div class="equipo local" data-team="${escapeAttr(localNombre)}"><span>${escapeHtml(localNombre)}</span>${escudoImgHtml(localNombre, 22)}</div>
-        <div class="marcador" ${pid ? `data-partido="${escapeAttr(pid)}" title="Ver estadisticas del partido" style="cursor:pointer;text-decoration:underline;"` : ""}>${escapeHtml(cellText(g, "Pts_Local"))} - ${escapeHtml(cellText(g, "Pts_Visitante"))}</div>
-        <div class="equipo" data-team="${escapeAttr(visitante)}">${escudoImgHtml(visitante, 22)}<span>${escapeHtml(visitante || "Proximamente")}</span></div>
-      </div>`;
-    }).join("");
-    resultBox.querySelectorAll("[data-team]").forEach(el => {
-      el.addEventListener("click", () => showEquipoDetail(el.getAttribute("data-team")));
-    });
-    resultBox.querySelectorAll("[data-partido]").forEach(el => {
-      el.addEventListener("click", () => showPartidoDetail(el.getAttribute("data-partido")));
-    });
-  }
+  if (!jugados.length) { resultBox.className = "status"; resultBox.textContent = "Sin partidos jugados todavia."; return; }
+  const of = (n) => normalizarEquipo(equipoOficial(n));
+  resultBox.className = "";
+  resultBox.innerHTML = `<div class="hi-res">` + jugados.slice(-6).reverse().map(g => {
+    let local = cellText(g, "Local"), visitante = cellText(g, "Visitante");
+    if (!visitante && local.includes(" - ")) { const pt = local.split(" - "); local = pt[0].trim(); visitante = pt.slice(1).join(" - ").trim(); }
+    const pl = parseSpanishNumber(cellText(g, "Pts_Local")), pv = parseSpanishNumber(cellText(g, "Pts_Visitante"));
+    const gl = pl !== null && pv !== null && pl > pv, gv = pl !== null && pv !== null && pv > pl;
+    const pid = cellText(g, "PartidoID"), jor = cellText(g, "Jornada"), me = miEquipo && (of(local) === of(miEquipo) || of(visitante) === of(miEquipo));
+    const lin = (n, pt, gana) => `<div class="hi-rl${gana ? "" : " lo"}" data-team="${escapeAttr(n)}">${escudoImgHtml(n, 24)}<span class="n">${escapeHtml(n)}</span><b>${pt === null ? "-" : pt}</b></div>`;
+    return `<div class="hi-r${me ? " me" : ""}" ${pid ? `data-partido="${escapeAttr(pid)}"` : ""}><div class="j">${escapeHtml(jor ? jornadaCorta(jor) : "")}${pid ? " · ver estadísticas" : ""}</div>${lin(local, pl, gl)}${lin(visitante, pv, gv)}</div>`;
+  }).join("") + `</div>`;
+  resultBox.querySelectorAll("[data-team]").forEach(el => el.addEventListener("click", (ev) => { ev.stopPropagation(); showEquipoDetail(el.getAttribute("data-team")); }));
+  resultBox.querySelectorAll("[data-partido]").forEach(el => el.addEventListener("click", () => showPartidoDetail(el.getAttribute("data-partido"))));
+}
 
-  const top5 = [...jugadoras.rows]
-    .filter(r => mediaOf(r) && mediaOf(r).numeric !== null)
-    .sort((a, b) => mediaOf(b).numeric - mediaOf(a).numeric)
-    .slice(0, 5);
-  const topBox = document.getElementById("dashTopScorers");
-  if (!top5.length) {
-    topBox.className = "status"; topBox.textContent = "Sin datos todavia.";
-  } else {
-    topBox.className = "";
-    topBox.innerHTML = top5.map((r, i) => rankRowHtml(r, i, "Media", "Jugador", "Equipo")).join("");
-    wireRankClicks(topBox);
-  }
+let tabLideresInicio = "Puntos";
+function pintarLideresInicio() {
+  const box = document.getElementById("dashTopScorers"); if (!box) return;
+  if (!jugadoras || !jugadoras.rows.length) { box.className = "status"; box.textContent = "Sin datos todavia."; return; }
+  const FUENTES = [["Puntos", () => jugadoras.rows, "puntos"], ["Rebotes", () => rankingExtra["Rebotes_Totales"] && rankingExtra["Rebotes_Totales"].rows, "rebotes"],
+    ["Asistencias", () => rankingExtra["Asistencias"] && rankingExtra["Asistencias"].rows, "asistencias"], ["Valoración", () => rankingExtra["Valoracion"] && rankingExtra["Valoracion"].rows, "valoración"]]
+    .filter(f => (f[1]() || []).some(r => mediaOf(r) && mediaOf(r).numeric !== null));
+  if (!FUENTES.length) { box.className = "status"; box.textContent = "Sin datos todavia."; return; }
+  if (!FUENTES.some(f => f[0] === tabLideresInicio)) tabLideresInicio = FUENTES[0][0];
+  const f = FUENTES.find(x => x[0] === tabLideresInicio);
+  const top = (f[1]() || []).filter(r => mediaOf(r) && mediaOf(r).numeric !== null).sort((a, b) => mediaOf(b).numeric - mediaOf(a).numeric).slice(0, 5);
+  const max = mediaOf(top[0]).numeric || 1;
+  const foto = (r) => fotoJugadora(cellText(r, "Jugador"), cellText(r, "Equipo"), r["FotoURL"] ? r["FotoURL"].display : "");
+  const ini = (n) => n.split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+  const r1 = top[0], u1 = foto(r1), n1 = cellText(r1, "Jugador");
+  box.className = "";
+  box.innerHTML = `<div class="hi-tabs" role="group" aria-label="Categoría">${FUENTES.map(x => `<button data-t="${escapeAttr(x[0])}" class="${x[0] === tabLideresInicio ? "on" : ""}" aria-pressed="${x[0] === tabLideresInicio}">${x[0]}</button>`).join("")}</div>
+    <div class="hi-lid"><div class="hi-top1"><div class="ph">${u1 ? `<img src="${escapeAttr(u1)}" alt="" onerror="this.replaceWith(document.createTextNode('${escapeAttr(ini(n1))}'))">` : escapeHtml(ini(n1))}</div>
+      <span class="v">${escapeHtml(mediaOf(r1).display)}</span><small>${f[2]} por partido</small>
+      <span class="rank-name" data-player="${escapeAttr(n1)}">${escapeHtml(n1)}</span><small>${escapeHtml(cellText(r1, "Equipo"))}</small></div>
+      <div class="hi-ll">${top.map((r, i) => `<div class="l"><b style="text-align:center;">${i + 1}</b><span class="rank-name" data-player="${escapeAttr(cellText(r, "Jugador"))}">${escapeHtml(cellText(r, "Jugador"))}<span class="team">${escapeHtml(cellText(r, "Equipo"))}</span></span><b>${escapeHtml(mediaOf(r).display)}</b><div class="bar"><i style="width:${Math.round(mediaOf(r).numeric / max * 100)}%"></i></div></div>`).join("")}</div></div>`;
+  box.querySelectorAll(".hi-tabs button").forEach(b => b.addEventListener("click", () => { tabLideresInicio = b.getAttribute("data-t"); pintarLideresInicio(); }));
+  wireRankClicks(box);
 }
 
 function pintarHeroInicio() {
   const box = document.getElementById("dashHero"); if (!box) return;
+  if (window._heroTimer) { clearInterval(window._heroTimer); window._heroTimer = null; }
   if (!miEquipo || !resultados) { box.innerHTML = ""; return; }
   const ps = partidosDeEquipo(miEquipo), jug = ps.filter(p => p.jugado), prox = ps.filter(p => !p.jugado)[0];
   const g = jug.filter(p => p.gano === true).length, pe = jug.filter(p => p.gano === false).length;
@@ -3545,20 +3641,40 @@ function pintarHeroInicio() {
     const obj = normalizarEquipo(equipoOficial(miEquipo)), r = clasificacion.rows.find(x => normalizarEquipo(equipoOficial(cellText(x, "Equipo"))) === obj);
     if (r) pos = cellText(r, "Po") || cellText(r, "Clas") || cellText(r, "Pos") || cellText(r, "Posicion") || "";
   }
-  const nombreMio = miEquipo, esc1 = (n) => { const u = escudoUrlFor(n); return `<span class="hero-esc">${u ? `<img src="${escapeAttr(u)}" alt="" onerror="this.remove()">` : "🏀"}</span>`; };
+  const conPts = jug.filter(p => p.pf !== null && p.pc !== null);
+  const dif = conPts.length ? conPts.reduce((a, p) => a + p.pf - p.pc, 0) / conPts.length : null, ppp = conPts.length ? conPts.reduce((a, p) => a + p.pf, 0) / conPts.length : null;
+  const f1 = (v) => (Math.round(v * 10) / 10).toString().replace(".", ",");
+  const esc1 = (n) => { const u = escudoUrlFor(n); return `<span class="hi-esc">${u ? `<img src="${escapeAttr(u)}" alt="" onerror="this.remove()">` : "🏀"}</span>`; };
   let izq;
   if (prox) {
-    const loc = prox.esLocal ? nombreMio : prox.rival, vis = prox.esLocal ? prox.rival : nombreMio;
-    izq = `<div class="hero-next"><small>PRÓXIMO PARTIDO${prox.jornada ? " · " + escapeHtml(jornadaCorta(prox.jornada)) : ""}</small>
-      <div class="hero-vs"><div class="hero-eq">${esc1(loc)}<b>${escapeHtml(loc)}</b></div><div class="hero-sep">VS</div><div class="hero-eq">${esc1(vis)}<b>${escapeHtml(vis)}</b></div></div>
-      <p>${prox.esLocal ? "🏠 En casa" : "🚌 Fuera de casa"}${prox.fecha ? " · " + escapeHtml(prox.fecha) : ""}${prox.hora ? " · " + escapeHtml(prox.hora) : ""}</p></div>`;
+    const loc = prox.esLocal ? miEquipo : prox.rival, vis = prox.esLocal ? prox.rival : miEquipo;
+    izq = `<div><small class="k">PRÓXIMO PARTIDO${prox.jornada ? " · " + escapeHtml(jornadaCorta(prox.jornada)).toUpperCase() : ""}</small>
+      <div class="hi-vs"><div class="hi-eq">${esc1(loc)}<b>${escapeHtml(loc)}</b></div><div class="sep">VS</div><div class="hi-eq">${esc1(vis)}<b>${escapeHtml(vis)}</b></div></div>
+      <div class="hi-fila"><div class="hi-cd" id="hiCd" aria-label="Tiempo hasta el partido"></div>
+        <div class="hi-info">${prox.esLocal ? "🏠 En casa" : "🚌 Fuera de casa"}${prox.fecha ? " · " + escapeHtml(prox.fecha) : ""}${prox.hora ? " · " + escapeHtml(prox.hora) : ""}</div></div>
+      <div class="hi-btns"><button class="hi-btn pri" id="hiPrep">Preparar el partido</button><button class="hi-btn" id="hiRival">Ver al rival</button></div></div>`;
   } else {
-    izq = `<div class="hero-next"><small>TU EQUIPO</small><div class="hero-vs"><div class="hero-eq">${esc1(nombreMio)}<b>${escapeHtml(nombreMio)}</b></div></div><p>No hay más partidos programados.</p></div>`;
+    izq = `<div><small class="k">TU EQUIPO</small><div class="hi-vs"><div class="hi-eq">${esc1(miEquipo)}<b>${escapeHtml(miEquipo)}</b></div></div><p class="hi-info">No hay más partidos programados.</p></div>`;
   }
-  const der = `<div class="hero-kpi"><small>${escapeHtml(nombreMio)}</small>
-    <div class="hero-nums"><div><b>${pos ? escapeHtml(pos) + "º" : "–"}</b><span>Clasificación</span></div><div><b>${g}-${pe}</b><span>Victorias-derrotas</span></div></div>
-    <div class="hero-racha"><span class="t">Racha</span>${racha || '<span class="peq">Sin partidos jugados</span>'}</div></div>`;
-  box.innerHTML = `<div class="hero-g">${izq}${der}</div>`;
+  const der = `<div class="hi-kp"><div><b>${pos ? escapeHtml(pos) + "º" : "–"}</b><span>Clasificación</span></div><div><b>${g}-${pe}</b><span>Victorias-derrotas</span></div>
+    <div><b>${dif === null ? "–" : (dif > 0 ? "+" : "") + f1(dif)}</b><span>Dif. de puntos por partido</span></div><div><b>${ppp === null ? "–" : f1(ppp)}</b><span>Puntos por partido</span></div>
+    <div class="hi-racha" style="background:none;padding:0;">${racha || '<span class="t" style="margin:0">Sin partidos jugados</span>'}${racha ? '<span class="t">Racha</span>' : ""}</div></div>`;
+  box.innerHTML = `<div class="hi-hero">${izq}${der}</div>`;
+  const bp = box.querySelector("#hiPrep"); if (bp && prox) bp.addEventListener("click", () => showScouting(prox.rival));
+  const br = box.querySelector("#hiRival"); if (br && prox) br.addEventListener("click", () => showEquipoDetail(prox.rival));
+  const cd = box.querySelector("#hiCd");
+  if (cd && prox) {
+    const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(prox.fecha || ""), h = /(\d{1,2})[:.](\d{2})/.exec(prox.hora || "");
+    const meta = m ? new Date(+m[3], +m[2] - 1, +m[1], h ? +h[1] : 23, h ? +h[2] : 59) : null;
+    const pinta = () => {
+      if (!meta) { cd.innerHTML = ""; return; }
+      let ms = meta - new Date();
+      if (ms <= 0) { cd.innerHTML = `<div><b>¡Hoy!</b><span>${h ? "toca jugar" : "partido"}</span></div>`; return; }
+      const d = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5), mm = Math.floor(ms % 36e5 / 6e4);
+      cd.innerHTML = `<div><b>${d}</b><span>${d === 1 ? "día" : "días"}</span></div><div><b>${hh}</b><span>horas</span></div><div><b>${mm}</b><span>min</span></div>`;
+    };
+    pinta(); window._heroTimer = setInterval(() => { if (!document.body.contains(cd)) { clearInterval(window._heroTimer); window._heroTimer = null; return; } pinta(); }, 30000);
+  }
 }
 function rankRowHtml(row, index, valueCol, nameCol, teamCol) {
   const pos = index + 1;
