@@ -3599,15 +3599,10 @@ function pintarResultadosInicio() {
     (!grupoActivo || (r["Grupo"] && r["Grupo"].display === grupoActivo))) : [];
   if (!jugados.length) { resultBox.className = "status"; resultBox.textContent = "Sin partidos jugados todavia."; return; }
   const of = (n) => normalizarEquipo(equipoOficial(n));
-  /* Siempre salen los últimos partidos de TU equipo, aunque no estén entre los 6 más recientes de la liga */
+  /* Siempre sale el último partido de TU equipo, aunque no estén entre los 6 más recientes de la liga */
   const todosJug = resultados.rows.filter(r => r["Jugado"] && r["Jugado"].display === "Si");
   const esMio = (r) => miEquipo && (of(cellText(r, "Local")) === of(miEquipo) || of(cellText(r, "Visitante")) === of(miEquipo) || (!cellText(r, "Visitante") && String(cellText(r, "Local")).split(" - ").some(x => of(x.trim()) === of(miEquipo))));
-  const mios = miEquipo ? todosJug.filter(esMio).slice(-3) : [];
-  const elegidos = new Set(mios);
-  for (let i = jugados.length - 1; i >= 0 && elegidos.size < 6; i--) elegidos.add(jugados[i]);
-  const lista = todosJug.filter(r => elegidos.has(r)).reverse();
-  resultBox.className = "";
-  resultBox.innerHTML = `<div class="hi-res">` + lista.map(g => {
+  const tarjeta = (g) => {
     let local = cellText(g, "Local"), visitante = cellText(g, "Visitante");
     if (!visitante && local.includes(" - ")) { const pt = local.split(" - "); local = pt[0].trim(); visitante = pt.slice(1).join(" - ").trim(); }
     const pl = parseSpanishNumber(cellText(g, "Pts_Local")), pv = parseSpanishNumber(cellText(g, "Pts_Visitante"));
@@ -3615,7 +3610,21 @@ function pintarResultadosInicio() {
     const pid = cellText(g, "PartidoID"), jor = cellText(g, "Jornada"), me = miEquipo && (of(local) === of(miEquipo) || of(visitante) === of(miEquipo));
     const lin = (n, pt, gana) => `<div class="hi-rl${gana ? "" : " lo"}">${escudoImgHtml(n, 24)}<span class="n">${escapeHtml(n)}</span><b>${pt === null ? "-" : pt}</b></div>`;
     return `<div class="hi-r${me ? " me" : ""}${pid ? " clic" : ""}" ${pid ? `data-partido="${escapeAttr(pid)}" role="button" tabindex="0" aria-label="Ver el resumen del partido"` : ""}><div class="j">${escapeHtml(jor ? jornadaCorta(jor) : "")}${pid ? " · ver resumen ›" : ""}</div>${lin(local, pl, gl)}${lin(visitante, pv, gv)}</div>`;
-  }).join("") + `</div>`;
+  };
+  /* Solo la última jornada jugada de cada grupo, con todos sus partidos */
+  const nJor = (r) => { const m = String(cellText(r, "Jornada") || "").match(/\d+/); return m ? +m[0] : null; };
+  const ultimaJornada = (filas) => { const js = filas.map(nJor).filter(x => x !== null); if (!js.length) return { n: null, filas: filas.slice(-6) }; const n = Math.max(...js); return { n, filas: filas.filter(r => nJor(r) === n) }; };
+  const hayGrupos = resultados.cols.some(c => c.label === "Grupo") && todosJug.some(r => cellText(r, "Grupo"));
+  let html = "";
+  if (hayGrupos) {
+    const grupos = [...new Set(todosJug.map(r => cellText(r, "Grupo")).filter(Boolean))].filter(g => !grupoActivo || g === grupoActivo);
+    const miG = (todosJug.filter(esMio).slice(-1)[0] || null); const miGrupo = miG ? cellText(miG, "Grupo") : "";
+    grupos.sort((a, b) => (b === miGrupo) - (a === miGrupo) || a.localeCompare(b, "es"));
+    html = grupos.map((g, ix) => { const u = ultimaJornada(todosJug.filter(r => cellText(r, "Grupo") === g));
+      return `<div class="hint" style="margin:${ix ? "16px" : "0"} 0 8px;font-weight:800;">Grupo ${escapeHtml(g)}${u.n !== null ? " · Jornada " + u.n : ""}</div><div class="hi-res">${u.filas.map(tarjeta).join("")}</div>`; }).join("");
+  } else { const u = ultimaJornada(jugados); html = `${u.n !== null ? `<div class="hint" style="margin:0 0 8px;font-weight:800;">Jornada ${u.n}</div>` : ""}<div class="hi-res">${u.filas.map(tarjeta).join("")}</div>`; }
+  resultBox.className = "";
+  resultBox.innerHTML = html;
   resultBox.querySelectorAll("[data-partido]").forEach(el => { const ir = () => showPartidoDetail(el.getAttribute("data-partido")); el.addEventListener("click", ir); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ir(); } }); });
 }
 
