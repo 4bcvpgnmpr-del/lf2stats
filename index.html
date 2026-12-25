@@ -6054,7 +6054,7 @@ function showJugadoraDetail(playerName) {
   };
 
   document.getElementById("jugadoraDetailContent").innerHTML = `
-    <div style="margin:0 0 10px;"><button class="btn-partido" id="btnInformeJug" style="background:#14181c;">📄 Informe PDF</button></div>
+    <div style="margin:0 0 10px;"><button class="btn-partido" id="btnInformeJug" style="background:#14181c;">📄 Informe PDF</button>${window.TarjetaJug ? ` <button class="btn-partido" id="btnTarjetaJug" style="background:#e8590c;">🃏 Tarjeta</button>` : ""}</div>
     <div id="vidsJug" style="margin:0 0 12px;"></div>
     ${cabeceraJugadoraHtml(playerName, row, url)}
     ${(() => { try { return lecturaRapidaHtml(row); } catch (e) { return ""; } })()}
@@ -6157,6 +6157,16 @@ function showJugadoraDetail(playerName) {
     </div>
   `;
   { const bj = document.getElementById("btnInformeJug"); if (bj) bj.addEventListener("click", () => abrirInformeVisualJugadora(playerName)); }
+  { const bt = document.getElementById("btnTarjetaJug"); if (bt) bt.addEventListener("click", () => {
+      const med = (f) => { const m = f ? mediaOf(f) : null; return m && m.display ? m.display : "N/D"; };
+      const eqN = row["Equipo"] ? row["Equipo"].display : "", n = sorted.length;
+      const nivel = !posicionLiga ? "base" : posicionLiga <= Math.max(3, Math.round(n * 0.05)) ? "oro" : posicionLiga <= Math.round(n * 0.25) ? "plata" : posicionLiga <= Math.round(n * 0.6) ? "bronce" : "base";
+      const hayVal = val && mediaOf(val) && mediaOf(val).display;
+      window.TarjetaJug.abrir({ nombre: playerName, equipo: eqN, foto: url, escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(eqN) : "") || "", nivel,
+        valor: hayVal ? mediaOf(val).display : med(row), valorEt: hayVal ? "VAL" : "PTS",
+        stats: [{ l: "PTS", v: med(row) }, { l: "REB", v: med(reb) }, { l: "AST", v: med(ast) }, { l: "ROB", v: med(rob) }, { l: "TAP", v: med(tap) }, { l: "MIN", v: med(minutos) }],
+        pie: posicionLiga ? "#" + posicionLiga + " de " + n + " en media" : "" });
+    }); }
   cargarVideosJugadora(playerName);
   const cajaScoutJ = document.getElementById("scoutJugadora");
   if (cajaScoutJ) {
@@ -18848,5 +18858,6 @@ prepararGrupoFijo().then(() => Promise.all([loadEquipos(), loadJugadoras(), load
 <script src="neutro.js"></script>
 <script src="cancha3d.js"></script>
 <script src="carrera.js"></script>
+<script src="tarjeta.js"></script>
 </body>
 </html>
