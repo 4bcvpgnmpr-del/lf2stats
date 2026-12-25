@@ -6,6 +6,7 @@
 <title>Entrenador · ScoutFlow</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Archivo+Black&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js" crossorigin="anonymous"></script>
+<script src="sfcola.js"></script>
 <style>
   :root{--ink:#1b2432;--soft:#5b6779;--orange:#e0602a;--line:#e5d8c4;--bg:#f8f4ee;--white:#fff;--teal:#c44f1e;--suave:#f4efe6;}
   *{box-sizing:border-box;}
@@ -2055,6 +2056,7 @@ async function subirVideoPc(f) {
   const est = $("subVidEst");
   if (!f) return;
   if (!modoNube || !nube) { aviso("Para subir un vídeo tienes que haber entrado con tu cuenta."); return; }
+  if (SIN_RED) { aviso("Subir un vídeo necesita internet."); return; }
   if (f.size > 100 * 1024 * 1024) { aviso("«" + f.name + "» pesa más de 100 MB: usa un enlace de YouTube o Vimeo."); return; }
   try {
     est.textContent = "Subiendo… 0 %";
@@ -2188,7 +2190,7 @@ const kv = {
   async put(k, v) { k = this._k(k); try { const db = await this._db(); await new Promise((ok, no) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); } catch (e) { /* sin copia local */ } },
   async get(k) { const k0 = k; k = this._k(k); try { const db = await this._db(); const leer = (kk) => new Promise((ok, no) => { const q = db.transaction("kv").objectStore("kv").get(kk); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); let v = await leer(k); if (v === undefined && k !== k0) { v = await leer(k0); if (v !== undefined) this.put(k0, v); } return v; } catch (e) { return undefined; } }
 };
-let BIB = [], nube = null, modoNube = false, motivoLocal = "", visorGrande = null, soloFav = false;
+let BIB = [], nube = null, modoNube = false, motivoLocal = "", visorGrande = null, soloFav = false, SIN_RED = false;
 let SOY_AYU = false, ME_EMAIL = ""; const PROP = {};
 const leerLocal = () => { try { return JSON.parse(localStorage.getItem(CLAVE) || "[]").map(normalizar); } catch (e) { return []; } };
 const escribirLocal = (l) => { try { localStorage.setItem(CLAVE, JSON.stringify(l)); } catch (e) { aviso("No se pudo guardar: el navegador no deja escribir."); } };
@@ -2200,23 +2202,51 @@ const deFila = (r) => (PROP[r.id] = r.propietario || "", normalizar(Object.assig
 const sfEmail = () => { try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^sb-.*-auth-token$/.test(k)) { const o = JSON.parse(localStorage.getItem(k) || "null"); const u = o && (o.user || (o.currentSession && o.currentSession.user)); if (u && u.email) return String(u.email).toLowerCase(); } } } catch (x) { /* nada */ } try { return String(localStorage.getItem("sf_ult_email") || "").toLowerCase(); } catch (x) { return ""; } };
 const LSK = (k) => { try { const e = sfEmail(); return (!e || localStorage.getItem("sf_prop") === e) ? k : k + "|" + e; } catch (x) { return k; } };
 async function sfIdent(cli) { try { const { data } = await cli.auth.getSession(); const e = data && data.session && String(data.session.user.email || "").toLowerCase(); if (!e) return false; localStorage.setItem("sf_ult_email", e); const r = await cli.rpc("es_propietario"); if (r && !r.error) { const antes = localStorage.getItem("sf_prop"); if (r.data === true) localStorage.setItem("sf_prop", e); else if (antes === e) localStorage.removeItem("sf_prop"); return localStorage.getItem("sf_prop") !== antes; } } catch (x) { /* sin red: se queda como estaba */ } return false; }
+const hayCola = () => !!(window.SFCOLA && nube);
+const esRedErr = (m) => !navigator.onLine || (window.SFCOLA && SFCOLA.esRed && SFCOLA.esRed(String(m || "")));
+/* sin internet: se trabaja con la copia que guardó Entrenador y los cambios se suben solos al volver la red */
+async function entrarSinRed() {
+  if (!hayCola()) return false;
+  let snap = null; try { snap = await SFCOLA.leer("entrenador|" + (SFCOLA.email() || "")); } catch (e) { /* nada */ }
+  if (!snap) return false;
+  modoNube = true; SIN_RED = true; motivoLocal = "";
+  const pf = snap.perfil || {}; SOY_AYU = !!pf.ayu; ME_EMAIL = String(pf.mail || SFCOLA.email() || "").toLowerCase();
+  return true;
+}
 async function iniciarNube() {
-  motivoLocal = "";
+  motivoLocal = ""; SIN_RED = false;
   try {
     if (!window.supabase) { motivoLocal = "no se pudo cargar la nube"; return; }
     nube = window.supabase.createClient(SB.url, SB.anon);
-    const { data } = await nube.auth.getSession();
-    if (!data || !data.session) { motivoLocal = "no has entrado con tu cuenta"; return; }
-    await sfIdent(nube);
-    const { error } = await nube.from(TABLA).select("id").limit(1);
-    if (error) { motivoLocal = "falta ejecutar jugadas.sql en Supabase (" + error.message + ")"; return; }
+    try { if (window.SFCOLA) SFCOLA.instalar(nube); } catch (e) { /* sin cola */ }
+    let data = null;
+    try { data = (await nube.auth.getSession()).data; } catch (e) { data = null; }
+    if (!data || !data.session) { if (!navigator.onLine && await entrarSinRed()) return; motivoLocal = "no has entrado con tu cuenta"; return; }
+    if (navigator.onLine) { try { await SFCOLA.preparar(); } catch (e) { /* se reintenta solo */ } }
+    if (navigator.onLine) await sfIdent(nube);
+    let error = null;
+    try { error = (await nube.from(TABLA).select("id").limit(1)).error; } catch (e) { error = { message: "Failed to fetch" }; }
+    if (error) { if (esRedErr(error.message) && await entrarSinRed()) return; motivoLocal = "falta ejecutar jugadas.sql en Supabase (" + error.message + ")"; return; }
     modoNube = true;
     try { const ra = await nube.rpc("soy_ayudante"); SOY_AYU = !!(ra && !ra.error && ra.data === true); ME_EMAIL = String(data.session.user.email || "").toLowerCase(); } catch (e) { /* sin cuentas de ayudante */ }
-  } catch (e) { motivoLocal = "error al conectar"; }
+  } catch (e) { if (esRedErr(e && e.message) && await entrarSinRed()) return; motivoLocal = "error al conectar"; }
+}
+/* lee una tabla: de la nube si hay red y nada pendiente; si no, de la copia del aparato (con los cambios pendientes ya aplicados) */
+async function leerTabla(t) {
+  let pend = 0; try { if (window.SFCOLA) pend = await SFCOLA.contar(); } catch (e) { pend = 0; }
+  if (!SIN_RED && navigator.onLine && pend === 0) {
+    const r = await nube.from(t).select("*").order("actualizada", { ascending: false });
+    if (!r.error) return { data: r.data || [], error: null };
+    if (!esRedErr(r.error.message)) return r;
+  }
+  const f = hayCola() ? await SFCOLA.filas(t) : null;
+  if (!f) return { data: null, error: { message: "sin conexión" } };
+  SIN_RED = true;
+  return { data: f.slice().sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || ""))), error: null };
 }
 async function recargarBib() {
   if (modoNube) {
-    const { data, error } = await nube.from(TABLA).select("*").order("actualizada", { ascending: false });
+    const { data, error } = await leerTabla(TABLA);
     if (error) { modoNube = false; motivoLocal = error.message; } else BIB = (data || []).map(EJ ? deFilaEj : deFila);
   }
   if (!modoNube) BIB = leerLocal();
@@ -2224,10 +2254,10 @@ async function recargarBib() {
 }
 function pintarEstado() {
   const e = $("estadoNube");
-  e.className = "estado-nube " + (modoNube ? "ok" : "mal");
-  e.textContent = modoNube ? "☁️ Tus jugadas se guardan en la nube: las ves desde cualquier aparato." : "💾 Solo se guardan en este navegador (" + (motivoLocal || "sin conexión a la nube") + ").";
+  e.className = "estado-nube " + (modoNube && !SIN_RED ? "ok" : "mal");
+  e.textContent = modoNube ? (SIN_RED ? "📴 Sin conexión: lo que hagas se guarda en este aparato y se sube solo cuando vuelva internet." : "☁️ Tus jugadas se guardan en la nube: las ves desde cualquier aparato.") : "💾 Solo se guardan en este navegador (" + (motivoLocal || "sin conexión a la nube") + ").";
   const locales = leerLocal();
-  $("bandaSubir").innerHTML = (modoNube && locales.length) ? `<div class="banda">Tienes <b>${locales.length}</b> jugada(s) guardadas solo en este navegador. <button class="naranja" id="btnSubirLocales" style="margin-left:8px;padding:7px 12px;">Subirlas a la nube</button></div>` : "";
+  $("bandaSubir").innerHTML = (modoNube && !SIN_RED && locales.length) ? `<div class="banda">Tienes <b>${locales.length}</b> jugada(s) guardadas solo en este navegador. <button class="naranja" id="btnSubirLocales" style="margin-left:8px;padding:7px 12px;">Subirlas a la nube</button></div>` : "";
   const b = $("btnSubirLocales");
   if (b) b.addEventListener("click", async () => {
     b.disabled = true;
@@ -3534,13 +3564,14 @@ function iniciarPartido() {
   iniciarNube().then(recargarBib0);
   async function recargarBib0() {
     let filas = null;
-    if (modoNube) { const { data, error } = await nube.from("jugadas").select("*").order("actualizada", { ascending: false }); if (!error) { filas = data || []; kv.put("partido_jugadas", filas); } else modoNube = false; }
-    if (modoNube) { try { const { data } = await nube.from("archivos").select("*").eq("id", "_menus_partido"); const r = data && data[0]; if (r) { const m = JSON.parse(r.nombre || "[]"); if (Array.isArray(m)) { E.menus = m; try { localStorage.setItem(CLAVE_MEN, JSON.stringify(m)); } catch (e2) { /* nada */ } } } } catch (e) { /* nada */ } }
-    if (modoNube) { try { const { data } = await nube.from("archivos").select("*").eq("id", "_barra_partido"); const r = data && data[0]; if (r) { const m = JSON.parse(r.nombre || "null"); if (Array.isArray(m)) { E.barra = m; try { localStorage.setItem(CLAVE_BAR, JSON.stringify(m)); } catch (e2) { /* nada */ } } } } catch (e) { /* nada */ } }
-    if (modoNube) { try { const { data } = await nube.from("carpetas").select("*"); E.carpTabla = (data || []).filter(c => c.tipo === "jugadas").map(c => c.nombre); } catch (e) { /* nada */ } }
+    if (modoNube) { const { data, error } = await leerTabla("jugadas"); if (!error) { filas = data || []; if (!SIN_RED) kv.put("partido_jugadas", filas); } else modoNube = false; }
+    const sinRed0 = SIN_RED;
+    if (modoNube && !sinRed0) { try { const { data } = await nube.from("archivos").select("*").eq("id", "_menus_partido"); const r = data && data[0]; if (r) { const m = JSON.parse(r.nombre || "[]"); if (Array.isArray(m)) { E.menus = m; try { localStorage.setItem(CLAVE_MEN, JSON.stringify(m)); } catch (e2) { /* nada */ } } } } catch (e) { /* nada */ } }
+    if (modoNube && !sinRed0) { try { const { data } = await nube.from("archivos").select("*").eq("id", "_barra_partido"); const r = data && data[0]; if (r) { const m = JSON.parse(r.nombre || "null"); if (Array.isArray(m)) { E.barra = m; try { localStorage.setItem(CLAVE_BAR, JSON.stringify(m)); } catch (e2) { /* nada */ } } } } catch (e) { /* nada */ } }
+    if (modoNube && !sinRed0) { try { const { data } = await nube.from("carpetas").select("*"); E.carpTabla = (data || []).filter(c => c.tipo === "jugadas").map(c => c.nombre); } catch (e) { /* nada */ } }
     asegurarRival();
     const conCar = (r) => Object.assign(deFila(r), { carpeta: r.carpeta || (r.data && r.data.carpeta) || "" }); E.filas = filas || null;
-    if (filas) E.lista = filas.map(conCar);
+    if (filas) { E.lista = filas.map(conCar); if (sinRed0) { E.sinRed = true; setTimeout(() => aviso("📴 Sin conexión: lo que cambies se sube solo al volver internet."), 600); } }
     else {
       const snap = await kv.get("partido_jugadas"), loc = leerLocal();
       if (snap && snap.length) { E.filas = snap; E.lista = snap.map(conCar).concat(loc.filter(x => !snap.some(r => r.id === x.id))); E.sinRed = true; setTimeout(() => aviso("📴 Sin conexión: usando las jugadas guardadas en este aparato."), 600); }
