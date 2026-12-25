@@ -3599,8 +3599,15 @@ function pintarResultadosInicio() {
     (!grupoActivo || (r["Grupo"] && r["Grupo"].display === grupoActivo))) : [];
   if (!jugados.length) { resultBox.className = "status"; resultBox.textContent = "Sin partidos jugados todavia."; return; }
   const of = (n) => normalizarEquipo(equipoOficial(n));
+  /* Siempre salen los últimos partidos de TU equipo, aunque no estén entre los 6 más recientes de la liga */
+  const todosJug = resultados.rows.filter(r => r["Jugado"] && r["Jugado"].display === "Si");
+  const esMio = (r) => miEquipo && (of(cellText(r, "Local")) === of(miEquipo) || of(cellText(r, "Visitante")) === of(miEquipo) || (!cellText(r, "Visitante") && String(cellText(r, "Local")).split(" - ").some(x => of(x.trim()) === of(miEquipo))));
+  const mios = miEquipo ? todosJug.filter(esMio).slice(-3) : [];
+  const elegidos = new Set(mios);
+  for (let i = jugados.length - 1; i >= 0 && elegidos.size < 6; i--) elegidos.add(jugados[i]);
+  const lista = todosJug.filter(r => elegidos.has(r)).reverse();
   resultBox.className = "";
-  resultBox.innerHTML = `<div class="hi-res">` + jugados.slice(-6).reverse().map(g => {
+  resultBox.innerHTML = `<div class="hi-res">` + lista.map(g => {
     let local = cellText(g, "Local"), visitante = cellText(g, "Visitante");
     if (!visitante && local.includes(" - ")) { const pt = local.split(" - "); local = pt[0].trim(); visitante = pt.slice(1).join(" - ").trim(); }
     const pl = parseSpanishNumber(cellText(g, "Pts_Local")), pv = parseSpanishNumber(cellText(g, "Pts_Visitante"));
