@@ -5958,14 +5958,14 @@ function parejasJugadoraHtml(nombre, equipo) {
 const RADAR_EJES = [["PTS", null], ["REB", "Rebotes_Totales"], ["AST", "Asistencias"], ["ROB", "Robos"], ["TAP", "Tapones_Favor"], ["VAL", "Valoracion"]];
 function radarPerfil(nombre) {
   const fila = jugadoras.rows.find(r => r["Jugador"] && r["Jugador"].display === nombre); if (!fila) return null;
-  const vals = [], etq = [];
+  const vals = [], etq = [], rank = [];
   RADAR_EJES.forEach(([, key]) => {
     const fuente = key ? (rankingExtra[key] && rankingExtra[key].rows) : jugadoras.rows;
     const lista = (fuente || []).filter(r => mediaOf(r) && mediaOf(r).numeric !== null).sort((a, b) => mediaOf(b).numeric - mediaOf(a).numeric);
     const i = lista.findIndex(r => r["Jugador"] && r["Jugador"].display === nombre);
-    if (i < 0 || !lista.length) { vals.push(0); etq.push("—"); } else { vals.push(Math.round((1 - i / lista.length) * 100)); etq.push(mediaOf(lista[i]).display); }
+    if (i < 0 || !lista.length) { vals.push(0); etq.push("—"); rank.push(""); } else { vals.push(Math.round((1 - i / lista.length) * 100)); etq.push(mediaOf(lista[i]).display); rank.push("#" + (i + 1) + "/" + lista.length); }
   });
-  return { vals, etq };
+  return { vals, etq, rank };
 }
 function showJugadoraDetail(playerName) {
   if (JUG_VISTA !== playerName) JUGF = { casa: "", res: "" };
@@ -6172,7 +6172,7 @@ function showJugadoraDetail(playerName) {
   { const bj = document.getElementById("btnInformeJug"); if (bj) bj.addEventListener("click", () => abrirInformeVisualJugadora(playerName)); }
   { const br = document.getElementById("btnRadarJug"); if (br) br.addEventListener("click", () => {
       const nombres = jugadoras.rows.map(r => r["Jugador"] && r["Jugador"].display).filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
-      const ser = (n, col) => { const x = radarPerfil(n); return x ? { nombre: n, color: col, vals: x.vals, etq: x.etq } : null; };
+      const ser = (n, col) => { const x = radarPerfil(n); return x ? { nombre: n, color: col, vals: x.vals, etq: x.etq, rank: x.rank } : null; };
       window.Radar.abrir({ titulo: "Radar · " + playerName, ejes: RADAR_EJES.map(e => e[0]), series: [ser(playerName, "#ff8a3d")].filter(Boolean), nombres, elegir: (n) => ser(n, "#37c8ff") });
     }); }
   { const bt = document.getElementById("btnTarjetaJug"); if (bt) bt.addEventListener("click", () => {

@@ -33,44 +33,53 @@
 
   function dibujar(op, foto, escudo) {
     var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
-    var N = NIVELES[op.nivel] || NIVELES.base;
-    /* fondo */
-    var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, N.a); g.addColorStop(0.5, N.b); g.addColorStop(1, N.c);
-    rr(c, 0, 0, W, H, 44); c.fillStyle = g; c.fill();
+    var N = NIVELES[op.nivel] || NIVELES.base, ACC = { oro: "#ffe08a", plata: "#e9f0f7", bronce: "#ffc794", base: "#8fd3ff" }[op.nivel] || "#8fd3ff";
+    var ETQ = { oro: "ORO", plata: "PLATA", bronce: "BRONCE", base: "" }[op.nivel] || "";
+    /* fondo: degradado, haz de luz, rayado fino y marca de agua */
+    rr(c, 0, 0, W, H, 44); var g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, N.a); g.addColorStop(0.45, N.b); g.addColorStop(1, N.c); c.fillStyle = g; c.fill();
     c.save(); rr(c, 0, 0, W, H, 44); c.clip();
-    c.globalAlpha = 0.18; c.fillStyle = "#fff";
-    for (var i = -2; i < 8; i++) { c.beginPath(); c.moveTo(i * 130, 0); c.lineTo(i * 130 + 60, 0); c.lineTo(i * 130 + 60 + 420, H); c.lineTo(i * 130 + 420, H); c.closePath(); c.fill(); }
-    c.globalAlpha = 1;
-    var rg = c.createRadialGradient(W * 0.5, 330, 20, W * 0.5, 330, 380); rg.addColorStop(0, N.brillo); rg.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = rg; c.fillRect(0, 0, W, H);
+    var haz = c.createRadialGradient(W * 0.5, 250, 10, W * 0.5, 250, 470); haz.addColorStop(0, N.brillo); haz.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = haz; c.fillRect(0, 0, W, H);
+    c.globalAlpha = 0.07; c.strokeStyle = "#fff"; c.lineWidth = 2; for (var k = -H; k < W; k += 14) { c.beginPath(); c.moveTo(k, H); c.lineTo(k + H, 0); c.stroke(); } c.globalAlpha = 1;
+    c.globalAlpha = 0.10; c.strokeStyle = "#fff"; c.lineWidth = 3; [150, 230, 310].forEach(function (r) { c.beginPath(); c.arc(W * 0.5, 330, r, 0, TAU); c.stroke(); }); c.globalAlpha = 1;
     /* foto */
-    var fx = 70, fy = 120, fw = W - 140, fh = 430;
+    var fx = 56, fy = 118, fw = W - 112, fh = 470;
+    c.save(); rr(c, fx, fy, fw, fh, 34); c.clip();
     if (foto) {
       var r = Math.max(fw / foto.width, fh / foto.height), dw = foto.width * r, dh = foto.height * r;
-      c.save(); rr(c, fx, fy, fw, fh, 30); c.clip(); c.drawImage(foto, fx + (fw - dw) / 2, fy + Math.min(0, (fh - dh) * 0.12), dw, dh);
-      var fade = c.createLinearGradient(0, fy + fh * 0.6, 0, fy + fh); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "rgba(0,0,0,.55)"); c.fillStyle = fade; c.fillRect(fx, fy, fw, fh); c.restore();
+      c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(fx, fy, fw, fh);
+      c.drawImage(foto, fx + (fw - dw) / 2, fy + Math.min(0, (fh - dh) * 0.15), dw, dh);
     } else {
-      c.save(); rr(c, fx, fy, fw, fh, 30); c.fillStyle = "rgba(255,255,255,.16)"; c.fill(); c.clip();
-      c.fillStyle = N.txt; c.globalAlpha = 0.85; c.font = "900 190px Inter,system-ui,sans-serif"; c.textAlign = "center"; c.fillText(iniciales(op.nombre), W / 2, fy + fh / 2 + 66); c.restore();
+      c.fillStyle = "rgba(10,18,28,.35)"; c.fillRect(fx, fy, fw, fh);
+      c.fillStyle = "#fff"; c.globalAlpha = 0.9; c.font = "900 200px Inter,system-ui,sans-serif"; c.textAlign = "center"; c.fillText(iniciales(op.nombre), W / 2, fy + fh / 2 + 40); c.globalAlpha = 1;
     }
-    c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,.65)"; rr(c, fx, fy, fw, fh, 30); c.stroke();
-    /* valoración grande + escudo */
-    c.textAlign = "left"; c.fillStyle = N.txt; ajusta(c, String(op.valor || "—"), 170, 84, 900); c.fillText(String(op.valor || "—"), 42, 98);
-    c.font = "800 22px Inter,system-ui,sans-serif"; c.fillStyle = N.sub; c.fillText(op.valorEt || "VAL", 46, 128);
-    if (escudo) { c.save(); c.beginPath(); c.arc(W - 78, 78, 46, 0, TAU); c.fillStyle = "#fff"; c.fill(); c.clip(); var rs = Math.min(76 / escudo.width, 76 / escudo.height); c.drawImage(escudo, W - 78 - escudo.width * rs / 2, 78 - escudo.height * rs / 2, escudo.width * rs, escudo.height * rs); c.restore(); }
+    var vg = c.createLinearGradient(0, fy + fh * 0.45, 0, fy + fh); vg.addColorStop(0, "rgba(8,14,22,0)"); vg.addColorStop(1, "rgba(8,14,22,.92)"); c.fillStyle = vg; c.fillRect(fx, fy, fw, fh);
     c.restore();
-    /* nombre y equipo */
-    c.textAlign = "center"; c.fillStyle = N.txt; var nom = String(op.nombre || "").toUpperCase(); ajusta(c, nom, W - 90, 58, 900); c.fillText(nom, W / 2, 618);
-    c.font = "700 24px Inter,system-ui,sans-serif"; c.fillStyle = N.sub; c.fillText(String(op.equipo || ""), W / 2, 654);
-    c.strokeStyle = N.sub; c.globalAlpha = 0.5; c.lineWidth = 2; c.beginPath(); c.moveTo(70, 676); c.lineTo(W - 70, 676); c.stroke(); c.globalAlpha = 1;
-    /* estadísticas */
-    var st = (op.stats || []).slice(0, 6), cols = 3, cw = (W - 100) / cols;
+    c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.7)"; rr(c, fx, fy, fw, fh, 34); c.stroke();
+    /* insignia de valoración (arriba izquierda) */
+    c.fillStyle = "rgba(8,14,22,.82)"; rr(c, 30, 26, 150, 112, 24); c.fill(); c.lineWidth = 3; c.strokeStyle = ACC; rr(c, 30, 26, 150, 112, 24); c.stroke();
+    c.textAlign = "center"; c.fillStyle = "#fff"; ajusta(c, String(op.valor || "—"), 124, 70, 900); c.fillText(String(op.valor || "—"), 105, 98);
+    c.font = "800 19px Inter,system-ui,sans-serif"; c.fillStyle = ACC; c.fillText(op.valorEt || "VAL", 105, 125);
+    /* escudo (arriba derecha) y nivel */
+    if (escudo) { c.save(); c.beginPath(); c.arc(W - 84, 82, 52, 0, TAU); c.fillStyle = "#fff"; c.fill(); c.lineWidth = 4; c.strokeStyle = ACC; c.stroke(); c.clip(); var rs = Math.min(80 / escudo.width, 80 / escudo.height); c.drawImage(escudo, W - 84 - escudo.width * rs / 2, 82 - escudo.height * rs / 2, escudo.width * rs, escudo.height * rs); c.restore(); }
+    if (ETQ) { c.textAlign = "center"; c.font = "800 17px Inter,system-ui,sans-serif"; var tw = c.measureText(ETQ).width + 30; var bx = escudo ? W - 84 - tw / 2 : W - 30 - tw / 2; c.fillStyle = "rgba(8,14,22,.82)"; rr(c, bx - tw / 2, escudo ? 140 : 40, tw, 30, 15); c.fill(); c.fillStyle = ACC; c.fillText(ETQ, bx, (escudo ? 140 : 40) + 21); }
+    c.restore();
+    /* placa del nombre sobre el pie de la foto */
+    c.textAlign = "center"; var nom = String(op.nombre || "").toUpperCase(); c.fillStyle = "#fff"; ajusta(c, nom, W - 130, 56, 900); c.fillText(nom, W / 2, 548);
+    c.font = "700 23px Inter,system-ui,sans-serif"; c.fillStyle = ACC; c.fillText(String(op.equipo || ""), W / 2, 580);
+    /* panel de estadísticas */
+    var px = 36, py = 624, pw = W - 72, ph = 196;
+    c.fillStyle = "rgba(8,14,22,.80)"; rr(c, px, py, pw, ph, 28); c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,.28)"; rr(c, px, py, pw, ph, 28); c.stroke();
+    var st = (op.stats || []).slice(0, 6), cols = 3, cw = pw / cols, rh = ph / 2;
+    c.strokeStyle = "rgba(255,255,255,.14)"; c.lineWidth = 2; c.beginPath(); c.moveTo(px + 20, py + rh); c.lineTo(px + pw - 20, py + rh); for (var q = 1; q < cols; q++) { c.moveTo(px + q * cw, py + 18); c.lineTo(px + q * cw, py + ph - 18); } c.stroke();
     st.forEach(function (s, k) {
-      var x = 50 + (k % cols) * cw + cw / 2, y = 740 + Math.floor(k / cols) * 76;
-      c.textAlign = "center"; c.fillStyle = N.txt; ajusta(c, String(s.v), cw - 14, 40, 900); c.fillText(String(s.v), x, y);
-      c.font = "700 17px Inter,system-ui,sans-serif"; c.fillStyle = N.sub; c.fillText(s.l, x, y + 24);
+      var x = px + (k % cols) * cw + cw / 2, y = py + Math.floor(k / cols) * rh;
+      c.textAlign = "center"; c.fillStyle = "#fff"; ajusta(c, String(s.v), cw - 24, 46, 900); c.fillText(String(s.v), x, y + 56);
+      c.font = "800 17px Inter,system-ui,sans-serif"; c.fillStyle = ACC; c.fillText(s.l, x, y + 82);
     });
-    c.textAlign = "center"; c.font = "700 16px Inter,system-ui,sans-serif"; c.fillStyle = N.sub; c.fillText((op.pie ? op.pie + "  ·  " : "") + "ScoutFlow", W / 2, H - 24);
-    rr(c, 8, 8, W - 16, H - 16, 38); c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.55)"; c.stroke();
+    /* pie */
+    c.textAlign = "center"; c.font = "700 16px Inter,system-ui,sans-serif"; c.fillStyle = N.sub;
+    c.fillText((op.pie ? op.pie + "   ·   " : "") + "ScoutFlow", W / 2, H - 30);
+    rr(c, 8, 8, W - 16, H - 16, 38); c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.6)"; c.stroke();
     return cv;
   }
 

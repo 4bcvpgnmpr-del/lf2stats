@@ -21,14 +21,34 @@
     var dl = document.createElement("datalist"); dl.id = "rdNombres"; (op.nombres || []).forEach(function (n) { var o = document.createElement("option"); o.value = n; dl.appendChild(o); });
     var bMed = btn("Mediana de la liga"), bQuita = btn("Quitar"); barra.appendChild(inp); barra.appendChild(dl); barra.appendChild(bMed); barra.appendChild(bQuita);
     var lienzo = document.createElement("canvas"); lienzo.style.cssText = "flex:1;width:100%;min-height:0;display:block;";
-    var nota = document.createElement("div"); nota.style.cssText = "padding:6px 14px 14px;font-size:12px;opacity:.7;text-align:center;"; nota.textContent = "Cada punta es el percentil en la liga (100 = la mejor). Entre paréntesis, el dato real.";
-    raiz.appendChild(cab); raiz.appendChild(barra); raiz.appendChild(lienzo); raiz.appendChild(nota); document.body.appendChild(raiz);
+    var nota = document.createElement("div"); nota.style.cssText = "padding:6px 14px 14px;font-size:12px;opacity:.7;text-align:center;"; nota.textContent = "P = percentil en la liga (100 = la mejor), junto al dato real y su puesto.";
+    lienzo.style.minHeight = "230px"; lienzo.style.flex = "1.1";
+    var panel = document.createElement("div"); panel.style.cssText = "flex:1;min-height:0;max-height:44vh;overflow:auto;padding:0 14px 6px;";
+    raiz.appendChild(cab); raiz.appendChild(barra); raiz.appendChild(lienzo); raiz.appendChild(panel); raiz.appendChild(nota); document.body.appendChild(raiz);
     var prev = document.body.style.overflow; document.body.style.overflow = "hidden";
     function btn(t) { var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.cssText = "border:0;border-radius:10px;padding:10px 14px;min-height:42px;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;color:#fff;background:#1d3248;"; return b; }
 
     var cx = lienzo.getContext("2d"), W = 0, H = 0, dpr = Math.min(2, window.devicePixelRatio || 1), t0 = performance.now(), raf = 0, vivo = true;
     function medir() { W = lienzo.clientWidth; H = lienzo.clientHeight; lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr); }
-    function reiniciar() { t0 = performance.now(); }
+    function pintaTabla() {
+      var cols = series.map(function (s, si) { return s.color || COLORES[si % COLORES.length]; });
+      var indice = series.map(function (s) { var t = 0; s.vals.forEach(function (v) { t += v || 0; }); return Math.round(t / Math.max(1, s.vals.length)); });
+      var h = '<div style="display:flex;gap:10px;margin:4px 0 10px;flex-wrap:wrap;">';
+      series.forEach(function (s, si) { h += '<div style="flex:1;min-width:130px;background:#0f1d2b;border:2px solid ' + cols[si] + ';border-radius:14px;padding:8px 12px;text-align:center;"><div style="font:700 12px Inter,system-ui,sans-serif;opacity:.85;">' + esc(s.nombre) + '</div><div style="font:900 34px Inter,system-ui,sans-serif;color:' + cols[si] + ';line-height:1.1;">' + indice[si] + '</div><div style="font:600 11px Inter,system-ui,sans-serif;opacity:.7;">Índice global (media de los percentiles)</div></div>'; });
+      h += '</div><table style="width:100%;border-collapse:collapse;font-family:Inter,system-ui,sans-serif;">';
+      ejes.forEach(function (e, i) {
+        h += '<tr style="border-top:1px solid rgba(255,255,255,.1);"><td style="padding:7px 6px 7px 0;font-weight:800;font-size:13px;width:44px;">' + esc(e) + '</td><td style="padding:6px 0;">';
+        series.forEach(function (s, si) {
+          var v = Math.round(s.vals[i] || 0), real = s.etq && s.etq[i] != null ? s.etq[i] : "—", rk = s.rank && s.rank[i] ? s.rank[i] : "";
+          h += '<div style="display:flex;align-items:center;gap:8px;' + (si ? "margin-top:5px;" : "") + '"><div style="flex:1;height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden;"><div style="width:' + v + '%;height:100%;background:' + cols[si] + ';border-radius:5px;"></div></div>'
+            + '<div style="min-width:118px;text-align:right;font-size:12px;"><b style="color:' + cols[si] + ';font-size:14px;">' + esc(real) + '</b> <span style="opacity:.75;">P' + v + (rk ? ' · ' + esc(rk) : '') + '</span></div></div>';
+        });
+        h += '</td></tr>';
+      });
+      panel.innerHTML = h + '</table>';
+    }
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function reiniciar() { t0 = performance.now(); pintaTabla(); }
     function punto(i, v, R, cx0, cy0) { var a = -Math.PI / 2 + i * TAU / ejes.length; return [cx0 + Math.cos(a) * R * v / 100, cy0 + Math.sin(a) * R * v / 100]; }
 
     function dibujar(ahora) {
@@ -50,14 +70,18 @@
         var col = s.color || COLORES[si % COLORES.length], kk = ease((ahora - t0 - si * 180) / 1000);
         cx.beginPath(); for (var i2 = 0; i2 < n; i2++) { var p2 = punto(i2, (s.vals[i2] || 0) * kk, R, cx0, cy0); if (i2) cx.lineTo(p2[0], p2[1]); else cx.moveTo(p2[0], p2[1]); } cx.closePath();
         cx.fillStyle = hexA(col, 0.28); cx.fill(); cx.strokeStyle = col; cx.lineWidth = 2.5; cx.stroke();
-        for (var i3 = 0; i3 < n; i3++) { var p3 = punto(i3, (s.vals[i3] || 0) * kk, R, cx0, cy0); cx.beginPath(); cx.arc(p3[0], p3[1], 4, 0, TAU); cx.fillStyle = col; cx.fill(); }
+        for (var i3 = 0; i3 < n; i3++) {
+          var p3 = punto(i3, (s.vals[i3] || 0) * kk, R, cx0, cy0); cx.beginPath(); cx.arc(p3[0], p3[1], 4, 0, TAU); cx.fillStyle = col; cx.fill();
+          if (kk > 0.85) { var a3 = -Math.PI / 2 + i3 * TAU / n, sg = si ? -0.9 : 1, tx = p3[0] + Math.cos(a3) * 15 * sg, ty = p3[1] + Math.sin(a3) * 15 * sg + 4;
+            cx.font = "800 12px Inter,system-ui,sans-serif"; cx.textAlign = "center"; cx.lineWidth = 3.5; cx.strokeStyle = "rgba(6,12,20,.9)"; cx.strokeText(String(Math.round(s.vals[i3] || 0)), tx, ty); cx.fillStyle = col; cx.fillText(String(Math.round(s.vals[i3] || 0)), tx, ty); }
+        }
       });
       /* etiquetas de los ejes */
       cx.textAlign = "center"; cx.fillStyle = "#fff";
       for (var e = 0; e < n; e++) {
         var a = -Math.PI / 2 + e * TAU / n, lx = cx0 + Math.cos(a) * (R + 26), ly = cy0 + Math.sin(a) * (R + 26);
         cx.font = "800 14px Inter,system-ui,sans-serif"; cx.fillStyle = "#fff"; cx.fillText(ejes[e], lx, ly + 4);
-        series.forEach(function (s, si) { if (s.etq && s.etq[e] != null) { cx.font = "700 11px Inter,system-ui,sans-serif"; cx.fillStyle = s.color || COLORES[si % COLORES.length]; cx.fillText("(" + s.etq[e] + ")", lx, ly + 4 + 14 * (si + 1)); } });
+
       }
       /* leyenda */
       cx.textAlign = "left"; cx.font = "800 14px Inter,system-ui,sans-serif";
@@ -70,10 +94,10 @@
     function tecla(e) { if (e.key === "Escape") fin(); }
     cerrar.onclick = fin; document.addEventListener("keydown", tecla); window.addEventListener("resize", medir);
     function quitarExtra() { series = series.slice(0, 1); }
-    inp.addEventListener("change", function () { var s = op.elegir ? op.elegir(inp.value) : null; if (s) { quitarExtra(); s.color = COLORES[1]; series.push(s); reiniciar(); nota.textContent = "Cada punta es el percentil en la liga (100 = la mejor). Entre paréntesis, el dato real."; } else if (inp.value) nota.textContent = "No encuentro esa jugadora; elige una de la lista."; });
+    inp.addEventListener("change", function () { var s = op.elegir ? op.elegir(inp.value) : null; if (s) { quitarExtra(); s.color = COLORES[1]; series.push(s); reiniciar(); nota.textContent = "P = percentil en la liga (100 = la mejor), junto al dato real y su puesto."; } else if (inp.value) nota.textContent = "No encuentro esa jugadora; elige una de la lista."; });
     bMed.onclick = function () { quitarExtra(); series.push({ nombre: "Mediana de la liga", color: "#9aa7b5", vals: ejes.map(function () { return 50; }) }); reiniciar(); inp.value = ""; };
     bQuita.onclick = function () { quitarExtra(); reiniciar(); inp.value = ""; };
-    medir(); raf = requestAnimationFrame(function (t) { t0 = t; bucle(t); });
+    medir(); pintaTabla(); raf = requestAnimationFrame(function (t) { t0 = t; bucle(t); });
     return { cerrar: fin };
   }
   window.Radar = { abrir: abrir };
