@@ -3704,7 +3704,7 @@ function abrirMapaLiga() {
   nombres.forEach(n => {
     const L = lim(n), c = CIUDADES_EQUIPOS.find(x => L.includes(x[0]));
     if (!c) { sin.push(n); return; }
-    eqs.push({ nombre: n, ciudad: c[1], lat: c[2], lon: c[3], mio: !!miN && normalizarEquipo(equipoOficial(n)) === miN });
+    eqs.push({ nombre: n, ciudad: c[1], lat: c[2], lon: c[3], escudo: (typeof escudoUrlFor === "function" ? escudoUrlFor(n) : "") || "", mio: !!miN && normalizarEquipo(equipoOficial(n)) === miN });
   });
   if (!eqs.length) { alert("Todavía no hay equipos con ciudad en esta liga."); return; }
   window.Mapa.abrir({ titulo: "Mapa de la liga", equipos: eqs, sinCiudad: sin });
