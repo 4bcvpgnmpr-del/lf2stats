@@ -301,6 +301,7 @@
     caja.querySelector("#iaVolver").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); m.remove(); };
   }
 
+  var ocupado = false;
   async function ponerBoton() {
     if (!WORKER_IA || ocupado) return; ocupado = true; try { await ponerBoton0(); } finally { ocupado = false; }
   }
@@ -311,5 +312,5 @@
     var b = document.createElement("button"); b.id = "btnIA"; b.className = "naranja"; b.textContent = "✨ Crear con IA"; b.onclick = abrir; nueva.parentNode.insertBefore(b, nueva.nextSibling);
   }
   window.IAPizarra = { prueba: function (l) { abrir(); elegir(document.getElementById('iaMod'), l); }, abrir: abrir, pintaVideos: pintaVideos, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
-  if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 20) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 1500); }
+  if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 400) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 3000); }
 })();
