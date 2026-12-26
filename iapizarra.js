@@ -3,7 +3,7 @@
    La clave secreta de la IA NUNCA está aquí: vive en el Worker de Cloudflare. */
 (function () {
   "use strict";
-  var WORKER_IA = ""; /* ← pega aquí la dirección del Worker, por ejemplo https://scoutflow-ia.TUUSUARIO.workers.dev */
+  var WORKER_IA = "https://scoutflowia.4bcvpgnmpr.workers.dev"; /* ← pega aquí la dirección del Worker, por ejemplo https://scoutflow-ia.TUUSUARIO.workers.dev */
   var CLAVE_GLO = "sf_ia_glosario", FILA_GLO = "_glosario_ia";
   var TIPOS_LINEA = ["corte", "bote", "pase", "pantalla", "tiro", "mueve", "entrega"], MOVEDORAS = ["corte", "bote", "pantalla", "mueve"];
 
