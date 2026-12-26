@@ -1,0 +1,250 @@
+/* ScoutFlow · ✨ Crear jugadas y ejercicios con IA (solo para quien autorice el Worker)
+   El botón solo aparece si WORKER_IA tiene dirección y el Worker dice que tu cuenta está permitida.
+   La clave secreta de la IA NUNCA está aquí: vive en el Worker de Cloudflare. */
+(function () {
+  "use strict";
+  var WORKER_IA = ""; /* ← pega aquí la dirección del Worker, por ejemplo https://scoutflow-ia.TUUSUARIO.workers.dev */
+  var CLAVE_GLO = "sf_ia_glosario", FILA_GLO = "_glosario_ia";
+  var TIPOS_LINEA = ["corte", "bote", "pase", "pantalla", "tiro", "mueve", "entrega"], MOVEDORAS = ["corte", "bote", "pantalla", "mueve"];
+
+  /* ===================== lo que la IA debe saber ===================== */
+  var REGLAS =
+    "Eres el ayudante de un entrenador de baloncesto español (liga femenina). Diseñas jugadas y ejercicios para su pizarra táctica.\n" +
+    "Responde SOLO con un objeto JSON válido, sin texto antes ni después, sin ``` ni comentarios.\n\n" +
+    "# PISTA (media pista, en metros)\n" +
+    "- x va de 0 (banda izquierda) a 15 (banda derecha); el centro es x=7.5.\n" +
+    "- y va de 0 (línea de fondo, donde está el aro) a 14 (línea de medio campo). y GRANDE = lejos del aro.\n" +
+    "- Aro en (7.5, 1.6). Zona (pintura): x de 5.05 a 9.95, y de 0 a 5.8. Línea de tiro libre y=5.8.\n" +
+    "- Codos: (5.05, 5.8) y (9.95, 5.8). Bloqueos (blocks): (5.05, 3.0) y (9.95, 3.0).\n" +
+    "- Línea de 3 puntos: a 6.75 m del aro; en las esquinas está en x=0.9 y x=14.1 hasta y≈3.0. Una jugadora está detrás de la línea de 3 si su distancia al aro es > 6.9.\n" +
+    "- Posiciones típicas: base arriba (7.5, 9.5); aleros en las alas (2.4, 6.6) y (12.6, 6.6); esquinas (1.0, 2.0) y (14.0, 2.0); poste alto (7.5, 6.5); poste bajo en los bloqueos.\n" +
+    "- Para un saque de fondo, la jugadora que saca está fuera, detrás de la línea de fondo: y entre -0.6 y -0.3. Para un saque de banda, fuera de la banda: x=-0.6 o x=15.6.\n\n" +
+    "# JUGADORAS\n" +
+    "Las atacantes son o1, o2, o3, o4, o5 (1=base, 2=escolta, 3=alero, 4=ala-pívot, 5=pívot). El balón lo tiene al empezar la que pongas en \"balon\".\n" +
+    "No escribas defensas (la aplicación las coloca sola si el entrenador las quiere).\n\n" +
+    "# FORMATO DE SALIDA\n" +
+    "{\n \"nombre\": \"nombre corto de la jugada\",\n \"tipo\": \"Ataque|Saque de fondo|Saque de banda|Contra zona|Presion|Ultimos segundos|Otra\",\n \"notas\": \"explicación para las jugadoras en 2-4 frases: objetivo, primera opción y alternativa\",\n" +
+    " \"pasos\": [\n  { \"texto\": \"una frase corta: qué ocurre en este paso\",\n    \"balon\": \"o1\",\n    \"pos\": { \"o1\": {\"x\":7.5,\"y\":9.5}, \"o2\": {...}, ... },   ← OBLIGATORIO y completo (las 5) solo en el paso 1; en los siguientes omítelo (las jugadoras siguen donde acabaron sus flechas)\n" +
+    "    \"lineas\": [ {\"t\":\"corte\",\"de\":\"o3\",\"pts\":[[x,y],[x,y]],\"e\":1}, {\"t\":\"pase\",\"de\":\"o1\",\"a\":\"o2\",\"e\":1}, ... ]\n  }\n ]\n}\n\n" +
+    "# LÍNEAS (acciones dentro de un paso)\n" +
+    "- t=\"corte\": la jugadora \"de\" corre. pts = por dónde va, SIN repetir su posición de salida (solo los puntos siguientes; el último es dónde acaba).\n" +
+    "- t=\"bote\": igual que corte pero botando el balón (solo la que lleva el balón).\n" +
+    "- t=\"mueve\": desplazamiento sin balón de poca importancia (reajuste, abrir al lado contrario).\n" +
+    "- t=\"pantalla\": bloqueo. \"de\" = la que bloquea; pts = hasta dónde va a poner el bloqueo (el último punto es donde se queda bloqueando).\n" +
+    "- t=\"pase\": \"de\" pasa a \"a\" (jugadora atacante). NO pongas pts. El balón pasa a ser de \"a\".\n" +
+    "- t=\"entrega\": mano a mano de \"de\" a \"a\" (la que recibe pasa cerca de la que entrega). Sin pts.\n" +
+    "- t=\"tiro\": \"de\" tira a canasta. Sin pts. Va siempre al final de la jugada.\n" +
+    "- \"e\" = número de momento dentro del paso (1, 2, 3…). Todo lo que tiene la misma \"e\" ocurre a la vez; \"e\":2 ocurre cuando ha terminado lo de \"e\":1. Un pase y una carrera de otra jugadora para recibirlo van con la misma \"e\"; lo que pasa después de recibir va en la \"e\" siguiente.\n" +
+    "- Una jugadora que corre acaba donde acaba su última flecha; en el paso siguiente empieza ahí.\n\n" +
+    "# REGLAS DE CALIDAD\n" +
+    "- Entre 3 y 7 pasos; entre 1 y 6 líneas por paso. Cada paso es una idea táctica clara.\n" +
+    "- Que sea realista: distancias y tiempos creíbles, nadie atraviesa a otra jugadora, el pase llega a quien está libre, y el tiro lo hace quien debe.\n" +
+    "- Si el entrenador describe movimientos concretos, sigue SU descripción por encima del glosario. Si pide «a la izquierda» o «a la derecha», cuenta desde la grada mirando hacia el aro (izquierda = x pequeña).\n" +
+    "- Si el entrenador da ejemplos suyos más abajo, copia su estilo, nombres y forma de dibujar.\n" +
+    "- Cuando hay una alternativa (si la defensa niega el pase, si cambia el bloqueo…), ponla en las notas, no en líneas extra.\n";
+
+  var REGLAS_EJ =
+    "\n# CUANDO ES UN EJERCICIO DE ENTRENAMIENTO\n" +
+    "Añade al JSON: \"minutos\": número, \"tags\": [\"palabra\", ...], y en cada paso opcionalmente \"objs\": [ {\"t\":\"triangulo\",\"x\":..,\"y\":..} ] para conos (t puede ser \"triangulo\" = cono, \"circulo\", o \"texto\" con \"txt\").\n" +
+    "\"tipo\" debe ser una de: Calentamiento, Técnica individual, Tiro, Defensa, Ataque, Juego reducido, Físico, Estrategia, Otro.\n" +
+    "Puedes usar menos de 5 jugadoras (por ejemplo 3 contra 2): pon solo las que participan. Explica en \"notas\" la organización, las normas y la progresión.\n";
+
+  var GLOSARIO =
+    "\n# GLOSARIO DE BALONCESTO (nombres que usa el entrenador)\n" +
+    "- Flex: ataque de continuidad. Dos interiores en los bloqueos; el interior de un lado pone un bloqueo de fondo (baseline screen) para que el otro corte por debajo del aro hacia el lado del balón (corte flex); a la vez el exterior que pasa baja a poner un bloqueo vertical (down screen) al interior que subió, y la acción se repite hacia el otro lado. Formación inicial: base arriba, aleros en las alas, interiores en los bloqueos.\n" +
+    "- UCLA (corte UCLA): el base pasa al ala y corta hacia el aro pasando pegado al hombro del poste alto (que está en el codo/tiro libre), buscando el pase de vuelta. Si no recibe, sigue hasta el bloqueo contrario y el poste alto baja a bloquear a la espalda o hay un bloqueo vertical para el tirador del lado débil. Variante: «screen the screener».\n" +
+    "- Stagger (bloqueo en escalera, «staggered screen»): dos bloqueadores colocados uno tras otro, escalonados, en la misma línea (normalmente cerca de la línea de fondo o en la zona). La tiradora corre sobre ellos pasando por los dos bloqueos seguidos y sale a recibir en el ala o en la línea de 3. «Doble stagger» = dos bloqueos escalonados.\n" +
+    "- Elevator (puertas o «elevator screen»): dos bloqueadores abiertos como puertas por las que pasa la tiradora y que se cierran detrás de ella, para que el defensor no pueda seguirla; sale a recibir al tiro.\n" +
+    "- Pin down / bloqueo vertical (down screen): el bloqueador se coloca de espaldas a la línea de fondo y la tiradora sube pegada a él hacia el ala o el codo.\n" +
+    "- Back screen / bloqueo ciego (a la espalda del defensor): el bloqueo se pone por detrás del defensor, normalmente para un corte al aro (backdoor).\n" +
+    "- Cross screen: bloqueo cruzado en la zona; una interior cruza para bloquear al otro lado y se posiciona en el bloqueo contrario.\n" +
+    "- Pick and roll (bloqueo directo): la exterior con balón y una interior bloquea al defensor del balón; la bloqueadora sigue al aro (continuación, «roll») y la exterior puede tirar, penetrar o pasar.\n" +
+    "- Pick and pop: igual pero la bloqueadora, en vez de ir al aro, se abre a recibir para tirar de 3 o de media distancia.\n" +
+    "- Mano a mano (DHO, dribble hand-off): una jugadora entrega el balón en la mano a otra que pasa a su lado, en movimiento, y funciona también como bloqueo.\n" +
+    "- Spain pick and roll: bloqueo directo en el que un tercer jugador pone un bloqueo ciego al defensor de la que bloquea cuando ésta continúa al aro.\n" +
+    "- Horns / Cuernos: dos interiores en los codos y base arriba (alas abiertas en esquinas o alas). Acciones típicas: pase a un codo y corte, bloqueo para el base, doble bloqueo directo.\n" +
+    "- Caja (box): cuatro jugadoras formando un cuadrado en los codos y bloqueos y la quinta con balón arriba; muy usada en saques de fondo.\n" +
+    "- 1-4 alto: base con balón y cuatro jugadoras en línea alta, para jugar bloqueos y pases de bote.\n" +
+    "- Zipper: una jugadora sube por la zona pasando por un bloqueo vertical hasta el codo o el ala para recibir (pase al ala o al poste alto).\n" +
+    "- Floppy: la tiradora corre desde el centro de la zona por un lado o por el otro, usando dos bloqueos de fondo, y elige la lectura de la defensa.\n" +
+    "- Screen the screener: la bloqueadora recibe a continuación un bloqueo de otra compañera para salir a tirar.\n" +
+    "- Backdoor cut: corte por la espalda del defensor cuando la defensa niega el pase; la pasadora la busca al aro.\n" +
+    "- Pasar y cortar (give and go): se pasa y se corta al aro buscando la devolución.\n" +
+    "- Skip pass: pase largo de un lado al otro, saltando a la jugadora intermedia.\n" +
+    "- Hammer (martillo): el balón se mueve al lado fuerte para fijar la defensa y la jugadora de la esquina del lado débil recibe un skip pass tras un bloqueo ciego.\n" +
+    "- Aclarado (iso): una jugadora juega 1 contra 1 con el resto despejado (jugadoras abiertas lejos).\n" +
+    "- Motion (ataque de movimientos libres): pase y corte, bloqueos away y continuidad sin sets fijos.\n" +
+    "- Princeton: ataque con muchos pases y cortes por la espalda (backdoor) y pivote en el codo.\n" +
+    "- Triángulo: ataque con tres jugadoras en triángulo de un lado y dos del otro, lecturas según la defensa.\n" +
+    "- Saque de fondo (BLOB): se saca desde detrás de la línea de fondo (o por debajo del aro). Sets típicos: caja, stack (dos jugadoras una detrás de otra que se separan), línea de tiro libre, «cuernos».\n" +
+    "- Saque de banda (SLOB): se saca desde fuera de la banda; muy habitual la jugada para tirador con bloqueo ciego o corte al aro.\n" +
+    "- Ala (wing): jugadora en el lado entre el codo y la esquina, fuera de la línea de 3.\n" +
+    "- Lado fuerte / lado débil (ball side / weak side): lado del balón / lado contrario.\n";
+
+  /* ===================== utilidades ===================== */
+  function e(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function num(v, d) { v = +v; return isFinite(v) ? v : d; }
+  function fijar(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function aviso2(t) { try { aviso(t); } catch (x) { alert(t); } }
+
+  /* ---- mis jugadas → formato corto para enseñárselas a la IA ---- */
+  function aFormatoIA(j) {
+    var jj = JSON.parse(JSON.stringify(j)), pasos = (jj.pasos || []).slice(0, 8);
+    return {
+      nombre: jj.nombre || "", tipo: jj.tipo || "", notas: String(jj.notas || "").slice(0, 400),
+      pasos: pasos.map(function (p, i) {
+        var o = { texto: String(p.texto || "").slice(0, 160), balon: p.balon || "" };
+        if (i === 0) { o.pos = {}; Object.keys(p.pos || {}).forEach(function (k) { if (k[0] === "o") o.pos[k] = { x: r1(p.pos[k].x), y: r1(p.pos[k].y) }; }); }
+        var e0 = 1; o.lineas = (p.lineas || []).map(function (l, n) {
+          if (n && l.despues) e0++;
+          var z = { t: l.t, de: l.de || "", e: e0 };
+          if (l.a) z.a = l.a;
+          if (MOVEDORAS.indexOf(l.t) >= 0 && l.pts) z.pts = l.pts.slice(1).map(function (q) { return [r1(q[0]), r1(q[1])]; });
+          return z;
+        });
+        return o;
+      })
+    };
+  }
+  function ejemplosPara(pedido) {
+    var lista = []; try { lista = (typeof BIB !== "undefined" && BIB) || []; } catch (x) { lista = []; }
+    var pal = String(pedido || "").toLowerCase().replace(/[^a-záéíóúñü0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length > 3; });
+    var pts = lista.map(function (j) {
+      var txt = ((j.nombre || "") + " " + (j.notas || "") + " " + (j.tipo || "")).toLowerCase(), s = 0;
+      pal.forEach(function (w) { if (txt.indexOf(w) >= 0) s += txt.indexOf(w) < (j.nombre || "").length ? 3 : 1; });
+      return { j: j, s: s };
+    }).filter(function (x) { return x.s > 0 && x.j.pasos && x.j.pasos.length; }).sort(function (a, b) { return b.s - a.s; }).slice(0, 3);
+    return pts.map(function (x) { return aFormatoIA(x.j); });
+  }
+
+  /* ===================== construir la jugada de la pizarra ===================== */
+  var BASE5 = { o1: [7.5, 9.4], o2: [12.6, 6.6], o3: [2.4, 6.6], o4: [13.4, 2.6], o5: [1.6, 2.6] };
+  function sanear(raw, op) {
+    if (!raw || !Array.isArray(raw.pasos) || !raw.pasos.length) throw new Error("La IA no devolvió pasos");
+    var EJ_ = !!op.ejercicio, ARO_ = { x: 7.5, y: 1.575 }, pos = {}, balon = "", pasos = [], idN = 0;
+    var primera = (raw.pasos[0] && raw.pasos[0].pos) || {};
+    Object.keys(primera).forEach(function (k) { if (/^o[1-5]$/.test(k) && primera[k]) pos[k] = [fijar(num(primera[k].x, 7.5), -0.8, 15.8), fijar(num(primera[k].y, 9), -0.8, 14)]; });
+    if (!Object.keys(pos).length) Object.keys(BASE5).forEach(function (k) { pos[k] = BASE5[k].slice(); });
+    else if (!EJ_) Object.keys(BASE5).forEach(function (k) { if (!pos[k]) pos[k] = BASE5[k].slice(); });
+    balon = /^o[1-5]$/.test(raw.pasos[0].balon) && pos[raw.pasos[0].balon] ? raw.pasos[0].balon : Object.keys(pos)[0];
+    raw.pasos.slice(0, 10).forEach(function (rp, i) {
+      if (i > 0 && rp.pos) Object.keys(rp.pos).forEach(function (k) { if (/^o[1-5]$/.test(k) && rp.pos[k]) pos[k] = [fijar(num(rp.pos[k].x, pos[k] ? pos[k][0] : 7.5), -0.8, 15.8), fijar(num(rp.pos[k].y, pos[k] ? pos[k][1] : 9), -0.8, 14)]; });
+      if (i > 0 && /^o[1-5]$/.test(rp.balon) && pos[rp.balon]) balon = rp.balon;
+      var P = {}; Object.keys(pos).forEach(function (k) { P[k] = { x: r1(pos[k][0]), y: r1(pos[k][1]) }; });
+      var ls = (Array.isArray(rp.lineas) ? rp.lineas : []).filter(function (l) { return l && TIPOS_LINEA.indexOf(l.t) >= 0 && pos[l.de]; }).slice(0, 8);
+      ls = ls.map(function (l, n) { return { l: l, e: Math.max(1, Math.round(num(l.e, 1))), n: n }; }).sort(function (a, b) { return a.e - b.e || a.n - b.n; });
+      var fin = {}; /* dónde acaba cada una en este paso */
+      Object.keys(pos).forEach(function (k) { fin[k] = pos[k].slice(); });
+      var out = [], movers = {};
+      /* 1.º las flechas de movimiento */
+      ls.forEach(function (x) {
+        var l = x.l; if (MOVEDORAS.indexOf(l.t) < 0) return;
+        var pts = [pos[l.de].slice()].concat((Array.isArray(l.pts) ? l.pts : []).map(function (q) { return [fijar(num(q[0], 7.5), -0.8, 15.8), fijar(num(q[1], 9), -0.8, 14)]; }));
+        if (pts.length < 2 || dist(pts[0], pts[pts.length - 1]) < 0.3) return;
+        var o = { t: l.t, de: l.de, pts: pts.map(function (q) { return [r1(q[0]), r1(q[1])]; }), id: "l" + Date.now().toString(36) + (idN++), _e: x.e };
+        out.push(o); movers[l.de] = o; fin[l.de] = pts[pts.length - 1].slice();
+      });
+      /* 2.º las acciones de balón */
+      var balonSig = balon;
+      ls.forEach(function (x) {
+        var l = x.l; if (MOVEDORAS.indexOf(l.t) >= 0) return;
+        var A = (movers[l.de] && (x.e > movers[l.de]._e) ? fin[l.de] : pos[l.de]).slice();
+        if (l.t === "tiro") { out.push({ t: "tiro", de: l.de, pts: [A.map(r1), [ARO_.x, ARO_.y]], _e: x.e, id: "l" + Date.now().toString(36) + (idN++) }); return; }
+        var rec = /^o[1-5]$/.test(l.a) && pos[l.a] && l.a !== l.de ? l.a : null; if (!rec) return;
+        var tl = movers[rec], T, o2 = { t: l.t, de: l.de, a: rec, _e: x.e, id: "l" + Date.now().toString(36) + (idN++) };
+        if (tl) { T = tl.pts[tl.pts.length - 1]; o2.aL = tl.id; var d1 = dist(A, T); if (d1 > 0.9) T = [A[0] + (T[0] - A[0]) * (d1 - 0.34) / d1, A[1] + (T[1] - A[1]) * (d1 - 0.34) / d1]; }
+        else { T = pos[rec]; var d2 = dist(A, T); if (d2 > 1.1) T = [A[0] + (T[0] - A[0]) * (d2 - 0.62) / d2, A[1] + (T[1] - A[1]) * (d2 - 0.62) / d2]; }
+        o2.pts = [A.map(r1), [r1(T[0]), r1(T[1])]]; out.push(o2); balonSig = rec;
+      });
+      /* orden y momentos */
+      out.sort(function (a, b) { return a._e - b._e; });
+      var es = out.map(function (o) { return o._e; }); out.forEach(function (o, n) { if (n && es[n] > es[n - 1]) o.despues = true; delete o._e; });
+      var paso = { pos: P, balon: balon, lineas: out, texto: String(rp.texto || "").slice(0, 200), objs: [] };
+      if (EJ_ && Array.isArray(rp.objs)) rp.objs.slice(0, 12).forEach(function (o) { if (!o || ["triangulo", "circulo", "texto", "rombo", "rect"].indexOf(o.t) < 0) return; var x = fijar(num(o.x, 7.5), 0, 15), y = fijar(num(o.y, 7), 0, 14), no = { t: o.t, x: x, y: y }; if (o.t === "texto") no.txt = String(o.txt || "").slice(0, 30); paso.objs.push(typeof objDef === "function" ? objDef(no) || no : no); });
+      pasos.push(paso);
+      Object.keys(fin).forEach(function (k) { pos[k] = fin[k]; }); balon = balonSig;
+    });
+    /* defensa automática */
+    if (op.defensa && typeof posicionDefensa === "function") pasos.forEach(function (p) { Object.keys(p.pos).forEach(function (k) { if (k[0] === "o") { var d = posicionDefensa(p.pos[k].x, p.pos[k].y); p.pos["d" + k.slice(1)] = { x: r1(d.x), y: r1(d.y) }; } }); });
+    var CAT = (typeof CATEG !== "undefined" && CATEG) || [], TP = (typeof TIPOS !== "undefined" && TIPOS) || [];
+    var tipo = String(raw.tipo || ""), validos = EJ_ ? CAT : TP;
+    if (validos.indexOf(tipo) < 0) { var m = validos.filter(function (x) { return x.toLowerCase() === tipo.toLowerCase(); })[0]; tipo = m || (EJ_ ? "Otro" : "Ataque"); }
+    var j = { v: 3, id: typeof idNuevo === "function" ? idNuevo() : "j" + Date.now().toString(36), nombre: String(raw.nombre || "Jugada con IA").slice(0, 80), tipo: tipo, notas: String(raw.notas || "").slice(0, 1200), formacion: "cinco", favorita: false, compartida: false, videos: [], pasos: pasos };
+    if (EJ_) { j.minutos = Math.round(num(raw.minutos, 10)); j.tags = Array.isArray(raw.tags) ? raw.tags.slice(0, 6).map(String) : []; }
+    return j;
+  }
+  function leerJSON(tx) {
+    tx = String(tx || ""); var a = tx.indexOf("{"), b = tx.lastIndexOf("}"); if (a < 0 || b <= a) throw new Error("La IA no devolvió una jugada");
+    return JSON.parse(tx.slice(a, b + 1));
+  }
+  function cargarEnPizarra(j) {
+    jugada = normalizar(JSON.parse(JSON.stringify(j))); paso = 0; hist = []; rehacer = []; cargarCampos(); mostrarVista("ed"); irPestana("Draw");
+  }
+
+  /* ===================== llamada al Worker ===================== */
+  async function token() { try { var s = (await nube.auth.getSession()).data.session; return s ? s.access_token : ""; } catch (x) { return ""; } }
+  async function llamar(sistema, usuario) {
+    var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
+    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/jugada", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ sistema: sistema, usuario: usuario }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+    return d.texto || "";
+  }
+  async function glosarioUsuario() {
+    var g = ""; try { g = localStorage.getItem(CLAVE_GLO) || ""; } catch (x) { /* nada */ }
+    try { if (typeof modoNube !== "undefined" && modoNube && !g) { var r = await nube.from("archivos").select("nombre").eq("id", FILA_GLO).limit(1); if (r.data && r.data[0]) g = (JSON.parse(r.data[0].nombre) || {}).txt || ""; } } catch (x) { /* nada */ }
+    return g;
+  }
+  async function guardarGlosario(txt) {
+    try { localStorage.setItem(CLAVE_GLO, txt); } catch (x) { /* nada */ }
+    try { if (typeof modoNube !== "undefined" && modoNube) await nube.from("archivos").upsert({ id: FILA_GLO, nombre: JSON.stringify({ txt: txt }), tipo: "ajustes", ruta: "", mime: "", tamano: 0 }); } catch (x) { /* nada */ }
+  }
+
+  /* ===================== pantalla ===================== */
+  var CSS = "#iaMod{position:fixed;inset:0;z-index:260;background:rgba(15,23,35,.8);display:flex;align-items:center;justify-content:center;padding:14px}#iaMod .caja{background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:640px;max-height:94vh;overflow:auto;padding:16px}" +
+    "#iaMod h3{font-family:'Archivo Black',sans-serif;font-weight:400;font-size:18px;margin:0 0 6px}#iaMod textarea{width:100%;min-height:96px;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;resize:vertical}" +
+    "#iaMod .fi{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}#iaMod .eg{display:flex;gap:6px;flex-wrap:wrap}#iaMod .eg button{font-size:12px}#iaMod .estado{min-height:20px;font-size:13px;opacity:.8}";
+  function abrir() {
+    if (document.getElementById("iaMod")) return;
+    var esEJ = typeof EJ !== "undefined" && EJ, m = document.createElement("div"); m.id = "iaMod";
+    var ejemplos = esEJ ? ["Calentamiento 3 contra 2 en transición, 10 min", "Ejercicio de tiro tras bloqueo para 8 jugadoras", "Juego reducido 4 contra 4 con ventaja de pase"] :
+      ["Flex clásico para tiro del alero en el ala", "Saque de fondo en caja con opción de tirador y de pívot", "UCLA y stagger para la escolta a tiro de 3", "Contra zona 2-3: pase al poste alto y skip al lado débil"];
+    m.innerHTML = "<style>" + CSS + "</style><div class='caja'><h3>✨ " + (esEJ ? "Crear ejercicio con IA" : "Crear jugada con IA") + "</h3><div class='hint' style='opacity:.7;font-size:13px'>Cuéntalo como se lo dirías a tu ayudante. Usa los nombres de siempre: flex, UCLA, stagger, caja, horns…</div>" +
+      "<textarea id='iaTxt' placeholder='" + e(ejemplos[0]) + "'></textarea><div class='eg'>" + ejemplos.map(function (x, i) { return "<button class='gris' data-ej='" + i + "'>" + e(x) + "</button>"; }).join("") + "</div>" +
+      "<div class='fi'><label><input type='checkbox' id='iaDef'> Con defensa dibujada</label></div>" +
+      "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaGlo'>📖 Mi glosario</button><button class='gris' id='iaNo'>Cerrar</button></div><div class='estado' id='iaEst'></div>" +
+      "<div id='iaGloBox' style='display:none'><div class='hint' style='font-size:13px;opacity:.75;margin:6px 0'>Enséñale tus nombres. Una por línea: «Nombre: cómo se juega». Tiene prioridad sobre lo que ya sabe.</div><textarea id='iaGloTxt' style='min-height:140px' placeholder='Ej.: Pistola: el base pasa al ala y corta al aro; el pívot sube a bloquearle al alero…'></textarea><div class='fi'><button class='naranja' id='iaGloOk'>Guardar glosario</button></div></div></div>";
+    document.body.appendChild(m);
+    var $q = function (s) { return m.querySelector(s); };
+    m.querySelectorAll("[data-ej]").forEach(function (b) { b.onclick = function () { $q("#iaTxt").value = ejemplos[+b.dataset.ej]; }; });
+    $q("#iaNo").onclick = function () { m.remove(); };
+    $q("#iaGlo").onclick = async function () { var bx = $q("#iaGloBox"); bx.style.display = bx.style.display === "none" ? "block" : "none"; if (bx.style.display === "block") $q("#iaGloTxt").value = await glosarioUsuario(); };
+    $q("#iaGloOk").onclick = async function () { await guardarGlosario($q("#iaGloTxt").value); aviso2("Glosario guardado"); };
+    $q("#iaGo").onclick = async function () {
+      var ped = $q("#iaTxt").value.trim(); if (ped.length < 6) { $q("#iaEst").textContent = "Escribe qué quieres."; return; }
+      var b = this; b.disabled = true; $q("#iaEst").textContent = "Pensando la jugada… (puede tardar medio minuto)";
+      try {
+        var glo = await glosarioUsuario(), ejs = ejemplosPara(ped), op = { ejercicio: esEJ, defensa: $q("#iaDef").checked };
+        var sis = REGLAS + (esEJ ? REGLAS_EJ : "") + GLOSARIO + (glo ? "\n# GLOSARIO DEL ENTRENADOR (manda sobre lo anterior)\n" + glo + "\n" : "") +
+          (ejs.length ? "\n# JUGADAS SUYAS PARECIDAS (imítalas en estilo y nombres; mismo formato que tu salida)\n" + JSON.stringify(ejs) + "\n" : "");
+        var tx = await llamar(sis, (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + ped);
+        var j = sanear(leerJSON(tx), op); cargarEnPizarra(j); m.remove(); aviso2("✓ Listo. Revísala y ajusta lo que quieras antes de guardar.");
+      } catch (x) { $q("#iaEst").textContent = "No salió: " + (x && x.message || x); b.disabled = false; }
+    };
+  }
+
+  var ocupado = false;
+  async function ponerBoton() {
+    if (!WORKER_IA || ocupado) return; ocupado = true; try { await ponerBoton0(); } finally { ocupado = false; }
+  }
+  async function ponerBoton0() {
+    var bar = document.querySelector(".barra-bib"), nueva = document.getElementById("btnNuevaBib"); if (!bar || !nueva || document.getElementById("btnIA")) return;
+    var t = await token(); if (!t) return;
+    try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); var d = await r.json(); if (!d || !d.ok) return; } catch (x) { return; }
+    var b = document.createElement("button"); b.id = "btnIA"; b.className = "naranja"; b.textContent = "✨ Crear con IA"; b.onclick = abrir; nueva.parentNode.insertBefore(b, nueva.nextSibling);
+  }
+  window.IAPizarra = { abrir: abrir, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
+  if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 20) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 1500); }
+})();
