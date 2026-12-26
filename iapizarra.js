@@ -332,6 +332,7 @@
     var d;
     try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); d = await r.json(); }
     catch (x) { motivo("no consigo hablar con el Worker (" + (x && x.message || x) + "). Suele ser el origen no permitido o la dirección mal puesta"); return; }
+    try { localStorage.setItem("sf_ia_ok", d && d.ok ? "1" : "0"); } catch (x) { /* nada */ }
     if (!d || !d.ok) { motivo("el Worker responde, pero dice que esta cuenta no está permitida. Revisa PERMITIDOS: debe ser exactamente el email con el que has entrado"); return; }
     var b = document.createElement("button"); b.id = "btnIA"; b.className = "naranja"; b.textContent = "✨ Crear con IA"; b.onclick = abrir; nueva.parentNode.insertBefore(b, nueva.nextSibling);
     var m0 = document.getElementById("iaMotivo"); if (m0) m0.remove();
