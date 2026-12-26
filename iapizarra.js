@@ -305,11 +305,24 @@
   async function ponerBoton() {
     if (!WORKER_IA || ocupado) return; ocupado = true; try { await ponerBoton0(); } finally { ocupado = false; }
   }
+  function motivo(t) {
+    if (!/[?&]ia=1/.test(location.search)) return;
+    var bar = document.querySelector(".barra-bib"); if (!bar) return;
+    var d = document.getElementById("iaMotivo"); if (!d) { d = document.createElement("div"); d.id = "iaMotivo"; d.style.cssText = "flex-basis:100%;font-size:13px;padding:8px 10px;border-radius:8px;background:#fff3cd;color:#5b4300"; bar.appendChild(d); }
+    d.textContent = "✨ IA: " + t;
+  }
   async function ponerBoton0() {
-    var bar = document.querySelector(".barra-bib"), nueva = document.getElementById("btnNuevaBib"); if (!bar || !nueva || document.getElementById("btnIA")) return;
-    var t = await token(); if (!t) return;
-    try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); var d = await r.json(); if (!d || !d.ok) return; } catch (x) { return; }
+    var bar = document.querySelector(".barra-bib"), nueva = document.getElementById("btnNuevaBib");
+    if (!bar || !nueva) { motivo("no encuentro la barra de la biblioteca (abre la pestaña de biblioteca)"); return; }
+    if (document.getElementById("btnIA")) return;
+    var t = ""; try { t = await token(); } catch (x) { t = ""; }
+    if (!t) { motivo("no hay sesión iniciada: entra con tu cuenta (no en modo local)"); return; }
+    var d;
+    try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); d = await r.json(); }
+    catch (x) { motivo("no consigo hablar con el Worker (" + (x && x.message || x) + "). Suele ser el origen no permitido o la dirección mal puesta"); return; }
+    if (!d || !d.ok) { motivo("el Worker responde, pero dice que esta cuenta no está permitida. Revisa PERMITIDOS: debe ser exactamente el email con el que has entrado"); return; }
     var b = document.createElement("button"); b.id = "btnIA"; b.className = "naranja"; b.textContent = "✨ Crear con IA"; b.onclick = abrir; nueva.parentNode.insertBefore(b, nueva.nextSibling);
+    var m0 = document.getElementById("iaMotivo"); if (m0) m0.remove();
   }
   window.IAPizarra = { prueba: function (l) { abrir(); elegir(document.getElementById('iaMod'), l); }, abrir: abrir, pintaVideos: pintaVideos, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
   if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 400) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 3000); }
