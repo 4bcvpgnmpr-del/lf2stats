@@ -44,6 +44,30 @@ export default {
       const texto = (d.content || []).filter(c => c.type === "text").map(c => c.text).join("");
       return json(req, { texto });
     }
+    if (url.pathname === "/videos" && req.method === "POST") {
+      if (!ok) return json(req, { error: "Esta cuenta no tiene permiso" }, 403);
+      let b; try { b = await req.json(); } catch (e) { return json(req, { error: "Petición no válida" }, 400); }
+      const consulta = String(b.consulta || "").slice(0, 400);
+      if (!consulta) return json(req, { error: "Falta la consulta" }, 400);
+      const sistema = "Eres el ayudante de un entrenador de baloncesto. Busca en internet vídeos o páginas con ejemplos REALES ya hechos de la jugada que te pida: preferiblemente Euroliga, FIBA, ACB, ligas europeas y baloncesto internacional, y canales o webs de entrenadores (por ejemplo análisis de jugadas, playbooks, clips de partidos). " +
+        "Prefiere YouTube y Vimeo, o páginas que traigan el vídeo. Haz las búsquedas en inglés y en español. Responde SOLO con JSON: {\"resultados\":[{\"titulo\":\"...\",\"url\":\"...\",\"fuente\":\"canal o web\",\"porque\":\"una frase: qué enseña\"}]} con un máximo de 6, solo URLs que hayas visto en los resultados de la búsqueda, ordenadas de más a menos útil. No inventes enlaces.";
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model: env.MODELO || "claude-sonnet-5-5", max_tokens: 3000, system: sistema, tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 4 }], messages: [{ role: "user", content: "Busca vídeos de: " + consulta }] })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return json(req, { error: (d.error && d.error.message) || ("La IA respondió " + r.status) }, 502);
+      const vistas = new Map();
+      (d.content || []).forEach(c => { if (c.type === "web_search_tool_result" && Array.isArray(c.content)) c.content.forEach(x => { if (x && x.url) vistas.set(x.url, x.title || ""); }); });
+      let lista = [];
+      try {
+        const tx = (d.content || []).filter(c => c.type === "text").map(c => c.text).join(""), i = tx.indexOf("{"), f = tx.lastIndexOf("}");
+        lista = (JSON.parse(tx.slice(i, f + 1)).resultados || []).filter(x => x && vistas.has(x.url));
+      } catch (e) { lista = []; }
+      if (!lista.length) lista = [...vistas.entries()].slice(0, 6).map(([u, t]) => ({ titulo: t, url: u, fuente: "", porque: "" }));
+      return json(req, { resultados: lista.slice(0, 6) });
+    }
     return json(req, { error: "No existe" }, 404);
   }
 };

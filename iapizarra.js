@@ -192,6 +192,32 @@
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
     return d.texto || "";
   }
+  async function buscarVideos(consulta) {
+    var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
+    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/videos", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ consulta: consulta }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+    return d.resultados || [];
+  }
+  function idYT(u) { var y = /(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(String(u || "")); return y ? y[1] : ""; }
+  function verVideos(consulta) {
+    var v = document.createElement("div"); v.id = "iaVideos"; v.style.cssText = "position:fixed;inset:0;z-index:270;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:14px";
+    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:900px;max-height:94vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Cómo se juega en partidos reales</h3><div style='opacity:.7;font-size:13px;margin-bottom:10px'>Búsqueda: " + e(consulta) + "</div><div id='iaVL' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px'><div style='opacity:.8'>Buscando en internet… (20-40 segundos)</div></div><div style='margin-top:12px'><button class='gris' id='iaVX'>Cerrar</button></div></div>";
+    document.body.appendChild(v); v.querySelector("#iaVX").onclick = function () { v.remove(); };
+    buscarVideos(consulta).then(function (L) { pintaVideos(v.querySelector("#iaVL"), L); }).catch(function (x) { v.querySelector("#iaVL").innerHTML = "<div>No salió: " + e(x && x.message || x) + "</div>"; });
+  }
+  function pintaVideos(box, L) {
+    if (!L.length) { box.innerHTML = "<div>No he encontrado vídeos. Prueba con otro nombre de la jugada.</div>"; return; }
+    box.innerHTML = ""; L.forEach(function (x) {
+      var id = idYT(x.url), seguro = /^https:\/\//.test(String(x.url || "")), d = document.createElement("div");
+      d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
+      d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span></div>" : "") +
+        "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") +
+        (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
+      box.appendChild(d);
+      var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
+    });
+  }
   async function glosarioUsuario() {
     var g = ""; try { g = localStorage.getItem(CLAVE_GLO) || ""; } catch (x) { /* nada */ }
     try { if (typeof modoNube !== "undefined" && modoNube && !g) { var r = await nube.from("archivos").select("nombre").eq("id", FILA_GLO).limit(1); if (r.data && r.data[0]) g = (JSON.parse(r.data[0].nombre) || {}).txt || ""; } } catch (x) { /* nada */ }
@@ -213,29 +239,54 @@
       ["Flex clásico para tiro del alero en el ala", "Saque de fondo en caja con opción de tirador y de pívot", "UCLA y stagger para la escolta a tiro de 3", "Contra zona 2-3: pase al poste alto y skip al lado débil"];
     m.innerHTML = "<style>" + CSS + "</style><div class='caja'><h3>✨ " + (esEJ ? "Crear ejercicio con IA" : "Crear jugada con IA") + "</h3><div class='hint' style='opacity:.7;font-size:13px'>Cuéntalo como se lo dirías a tu ayudante. Usa los nombres de siempre: flex, UCLA, stagger, caja, horns…</div>" +
       "<textarea id='iaTxt' placeholder='" + e(ejemplos[0]) + "'></textarea><div class='eg'>" + ejemplos.map(function (x, i) { return "<button class='gris' data-ej='" + i + "'>" + e(x) + "</button>"; }).join("") + "</div>" +
-      "<div class='fi'><label><input type='checkbox' id='iaDef'> Con defensa dibujada</label></div>" +
-      "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaGlo'>📖 Mi glosario</button><button class='gris' id='iaNo'>Cerrar</button></div><div class='estado' id='iaEst'></div>" +
+      "<div class='fi'><label><input type='checkbox' id='iaDef'> Con defensa dibujada</label><label>Propuestas: <select id='iaN'><option value='1'>1 (la mejor)</option><option value='3' selected>3 para elegir</option></select></label></div>" +
+      "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaVid'>🎥 Buscar vídeos</button><button class='gris' id='iaGlo'>📖 Mi glosario</button><button class='gris' id='iaNo'>Cerrar</button></div><div class='estado' id='iaEst'></div>" +
       "<div id='iaGloBox' style='display:none'><div class='hint' style='font-size:13px;opacity:.75;margin:6px 0'>Enséñale tus nombres. Una por línea: «Nombre: cómo se juega». Tiene prioridad sobre lo que ya sabe.</div><textarea id='iaGloTxt' style='min-height:140px' placeholder='Ej.: Pistola: el base pasa al ala y corta al aro; el pívot sube a bloquearle al alero…'></textarea><div class='fi'><button class='naranja' id='iaGloOk'>Guardar glosario</button></div></div></div>";
     document.body.appendChild(m);
     var $q = function (s) { return m.querySelector(s); };
     m.querySelectorAll("[data-ej]").forEach(function (b) { b.onclick = function () { $q("#iaTxt").value = ejemplos[+b.dataset.ej]; }; });
     $q("#iaNo").onclick = function () { m.remove(); };
+    $q("#iaVid").onclick = function () { var ped = $q("#iaTxt").value.trim(); if (ped.length < 4) { $q("#iaEst").textContent = "Escribe el nombre de la jugada (por ejemplo: flex, UCLA y stagger)."; return; } verVideos(ped + (esEJ ? " ejercicio baloncesto" : " baloncesto jugada")); };
     $q("#iaGlo").onclick = async function () { var bx = $q("#iaGloBox"); bx.style.display = bx.style.display === "none" ? "block" : "none"; if (bx.style.display === "block") $q("#iaGloTxt").value = await glosarioUsuario(); };
     $q("#iaGloOk").onclick = async function () { await guardarGlosario($q("#iaGloTxt").value); aviso2("Glosario guardado"); };
     $q("#iaGo").onclick = async function () {
       var ped = $q("#iaTxt").value.trim(); if (ped.length < 6) { $q("#iaEst").textContent = "Escribe qué quieres."; return; }
-      var b = this; b.disabled = true; $q("#iaEst").textContent = "Pensando la jugada… (puede tardar medio minuto)";
+      var b = this, n = +$q("#iaN").value; b.disabled = true; $q("#iaEst").textContent = n > 1 ? "Preparando " + n + " propuestas distintas… (30-60 segundos)" : "Pensando la jugada… (puede tardar medio minuto)";
       try {
         var glo = await glosarioUsuario(), ejs = ejemplosPara(ped), op = { ejercicio: esEJ, defensa: $q("#iaDef").checked };
         var sis = REGLAS + (esEJ ? REGLAS_EJ : "") + GLOSARIO + (glo ? "\n# GLOSARIO DEL ENTRENADOR (manda sobre lo anterior)\n" + glo + "\n" : "") +
           (ejs.length ? "\n# JUGADAS SUYAS PARECIDAS (imítalas en estilo y nombres; mismo formato que tu salida)\n" + JSON.stringify(ejs) + "\n" : "");
-        var tx = await llamar(sis, (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + ped);
-        var j = sanear(leerJSON(tx), op); cargarEnPizarra(j); m.remove(); aviso2("✓ Listo. Revísala y ajusta lo que quieras antes de guardar.");
+        var base = (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + ped;
+        var ENF = ["", "\n\nEnfoque de esta propuesta: la versión más clásica y segura, la que cualquier equipo sabría ejecutar.", "\n\nEnfoque de esta propuesta: una variante más agresiva o creativa, con otra primera opción o una lectura distinta de la defensa."];
+        if (n === 1) { var j = sanear(leerJSON(await llamar(sis, base)), op); cargarEnPizarra(j); m.remove(); aviso2("✓ Listo. Revísala y ajusta lo que quieras antes de guardar."); return; }
+        var res = await Promise.allSettled([0, 1, 2].map(function (i) { return llamar(sis, base + (i ? ENF[i] : "\n\nEnfoque de esta propuesta: la versión más clásica y segura.")).then(function (t) { return sanear(leerJSON(t), op); }); }));
+        var ok = res.filter(function (r) { return r.status === "fulfilled"; }).map(function (r) { return r.value; });
+        if (!ok.length) throw (res[0].reason || new Error("no salió ninguna"));
+        elegir(m, ok); 
       } catch (x) { $q("#iaEst").textContent = "No salió: " + (x && x.message || x); b.disabled = false; }
     };
   }
+  /* ---- vista previa: varias propuestas para elegir ---- */
+  function elegir(m, lista) {
+    var caja = m.querySelector(".caja"); caja.style.maxWidth = "1040px"; var paradas = [];
+    caja.innerHTML = "<h3>Elige la que más te guste</h3><div class='hint' style='opacity:.7;font-size:13px;margin-bottom:8px'>Pulsa «Ver animada» para verla moverse. «Usar esta» la abre en la pizarra para retocarla.</div><div id='iaOps' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px'></div><div class='fi'><button class='gris' id='iaVolver'>Cerrar</button></div>";
+    var cont = caja.querySelector("#iaOps");
+    lista.forEach(function (j, i) {
+      var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
+      var mini = ""; try { mini = svgPaso(normalizar(JSON.parse(JSON.stringify(j))), 0, {}); } catch (x) { mini = ""; }
+      d.innerHTML = "<b>" + e(String.fromCharCode(65 + i)) + " · " + e(j.nombre) + "</b><div class='pv' style='background:#d9b98a;border-radius:8px;overflow:hidden;line-height:0'>" + mini + "</div><div style='font-size:13px;opacity:.85'>" + e(j.notas) + "</div><div style='font-size:12px;opacity:.6'>" + j.pasos.length + " pasos</div><div class='fi' style='margin:0'><button class='gris' data-v>▶ Ver animada</button><button class='gris' data-w>🎥 Vídeos</button><button class='naranja' data-u>Usar esta</button></div>";
+      cont.appendChild(d);
+      var pv = d.querySelector(".pv"), sp = null;
+      d.querySelector("[data-v]").onclick = function () {
+        paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); paradas.length = 0;
+        try { var jj = normalizar(JSON.parse(JSON.stringify(j))); fijarCampo(jj); sp = animarJugada(jj, pv, 1300, { alAcabar: function () { try { pv.innerHTML = svgPaso(jj, 0, {}); } catch (x) { /* nada */ } } }); paradas.push(sp); } catch (x) { aviso2("No se pudo animar"); }
+      };
+      d.querySelector("[data-w]").onclick = function () { verVideos(j.nombre + " baloncesto jugada " + j.tipo); };
+      d.querySelector("[data-u]").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); cargarEnPizarra(j); m.remove(); aviso2("✓ Abierta. Revísala y ajusta lo que quieras antes de guardar."); };
+    });
+    caja.querySelector("#iaVolver").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); m.remove(); };
+  }
 
-  var ocupado = false;
   async function ponerBoton() {
     if (!WORKER_IA || ocupado) return; ocupado = true; try { await ponerBoton0(); } finally { ocupado = false; }
   }
@@ -245,6 +296,6 @@
     try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); var d = await r.json(); if (!d || !d.ok) return; } catch (x) { return; }
     var b = document.createElement("button"); b.id = "btnIA"; b.className = "naranja"; b.textContent = "✨ Crear con IA"; b.onclick = abrir; nueva.parentNode.insertBefore(b, nueva.nextSibling);
   }
-  window.IAPizarra = { abrir: abrir, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
+  window.IAPizarra = { prueba: function (l) { abrir(); elegir(document.getElementById('iaMod'), l); }, abrir: abrir, pintaVideos: pintaVideos, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
   if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 20) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 1500); }
 })();
