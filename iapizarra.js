@@ -180,7 +180,7 @@
     return JSON.parse(tx.slice(a, b + 1));
   }
   function cargarEnPizarra(j) {
-    jugada = normalizar(JSON.parse(JSON.stringify(j))); paso = 0; hist = []; rehacer = []; cargarCampos(); mostrarVista("ed"); irPestana("Draw");
+    try { var mp = document.getElementById("modalPlant"); if (mp) mp.classList.remove("ver"); } catch (x) { /* nada */ } jugada = normalizar(JSON.parse(JSON.stringify(j))); paso = 0; hist = []; rehacer = []; cargarCampos(); mostrarVista("ed"); irPestana("Draw");
   }
 
   /* ===================== llamada al Worker ===================== */
@@ -243,7 +243,7 @@
   }
 
   /* ===================== pantalla ===================== */
-  var CSS = "#iaMod{position:fixed;inset:0;z-index:260;background:rgba(15,23,35,.8);display:flex;align-items:center;justify-content:center;padding:14px}#iaMod .caja{background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:640px;max-height:94vh;overflow:auto;padding:16px}" +
+  var CSS = "#iaMod{position:fixed;inset:0;z-index:9000;background:rgba(15,23,35,.8);display:flex;align-items:center;justify-content:center;padding:14px}#iaMod .caja{background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:640px;max-height:94vh;overflow:auto;padding:16px}" +
     "#iaMod h3{font-family:'Archivo Black',sans-serif;font-weight:400;font-size:18px;margin:0 0 6px}#iaMod textarea{width:100%;min-height:96px;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;resize:vertical}" +
     "#iaMod .fi{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}#iaMod .eg{display:flex;gap:6px;flex-wrap:wrap}#iaMod .eg button{font-size:12px}#iaMod .estado{min-height:20px;font-size:13px;opacity:.8}";
   function abrir() {
@@ -311,6 +311,18 @@
     var d = document.getElementById("iaMotivo"); if (!d) { d = document.createElement("div"); d.id = "iaMotivo"; d.style.cssText = "flex-basis:100%;font-size:13px;padding:8px 10px;border-radius:8px;background:#fff3cd;color:#5b4300"; bar.appendChild(d); }
     d.textContent = "✨ IA: " + t;
   }
+  var okIA = null;
+  async function permiso() {
+    if (okIA !== null) return okIA;
+    var t = ""; try { t = await token(); } catch (x) { t = ""; } if (!t) return false;
+    try { var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ok", { headers: { Authorization: "Bearer " + t } }); var d = await r.json(); okIA = !!(d && d.ok); } catch (x) { return false; }
+    try { localStorage.setItem("sf_ia_ok", okIA ? "1" : "0"); } catch (x) { /* nada */ }
+    return okIA;
+  }
+  async function autoAbrir() {
+    if (!/[?&]ia=1/.test(location.search) || !/[?&]editor=1/.test(location.search) || window.__iaAuto) return;
+    if (await permiso()) { window.__iaAuto = true; setTimeout(function () { abrir(); }, 400); }
+  }
   async function ponerBoton0() {
     var bar = document.querySelector(".barra-bib"), nueva = document.getElementById("btnNuevaBib");
     if (!bar || !nueva) { motivo("no encuentro la barra de la biblioteca (abre la pestaña de biblioteca)"); return; }
@@ -325,5 +337,5 @@
     var m0 = document.getElementById("iaMotivo"); if (m0) m0.remove();
   }
   window.IAPizarra = { prueba: function (l) { abrir(); elegir(document.getElementById('iaMod'), l); }, abrir: abrir, pintaVideos: pintaVideos, sanear: sanear, leerJSON: leerJSON, cargar: cargarEnPizarra, ponerBoton: ponerBoton, REGLAS: REGLAS, GLOSARIO: GLOSARIO };
-  if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; if (document.getElementById("btnIA") || intentos > 400) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 3000); }
+  if (WORKER_IA) { var intentos = 0, iv = setInterval(function () { intentos++; try { autoAbrir(); } catch (x) { /* nada */ } if ((document.getElementById("btnIA") && (window.__iaAuto || !/[?&]ia=1/.test(location.search))) || intentos > 400) { clearInterval(iv); return; } try { ponerBoton(); } catch (x) { /* nada */ } }, 3000); }
 })();
