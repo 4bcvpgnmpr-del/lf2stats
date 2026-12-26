@@ -8,6 +8,7 @@
   var TIPOS_LINEA = ["corte", "bote", "pase", "pantalla", "tiro", "mueve", "entrega"], MOVEDORAS = ["corte", "bote", "pantalla", "mueve"];
 
   /* ===================== lo que la IA debe saber ===================== */
+  var EJEMPLO_ORO = "{\"plan\": \"Saque de banda a la derecha a 5 segundos. La tiradora es o3: sale de la zona izquierda y corre sobre un bloqueo en escalera (o5 y o4) hasta el ala derecha, cerca de quien saca. o2 espera en la esquina derecha para atraer a la defensa. o1 saca y busca a o3.\", \"nombre\": \"SLOB tirador con escalera (últimos segundos)\", \"tipo\": \"Saque de banda\", \"notas\": \"Objetivo: tiro de 3 de o3 en el ala derecha. Primera opción: o3 sale por la escalera de o5 y o4 y recibe de cara al aro. Si la defensa pasa por debajo del primer bloqueo, o3 sale rápido por el segundo. Alternativa: si niegan el pase a o3, o1 saca a o2 en la esquina y tira.\", \"pasos\": [{\"texto\": \"Colocación: o1 saca desde la banda derecha; los dos interiores preparan la escalera\", \"balon\": \"o1\", \"pos\": {\"o1\": {\"x\": 15.6, \"y\": 8.0}, \"o2\": {\"x\": 14.0, \"y\": 2.0}, \"o3\": {\"x\": 5.05, \"y\": 3.0}, \"o4\": {\"x\": 9.95, \"y\": 5.8}, \"o5\": {\"x\": 7.2, \"y\": 3.0}}, \"lineas\": []}, {\"texto\": \"o5 y o4 montan la escalera y o3 corre sobre los dos bloqueos para recibir y tirar\", \"balon\": \"o1\", \"lineas\": [{\"t\": \"pantalla\", \"de\": \"o5\", \"pts\": [[6.9, 4.6]], \"e\": 1}, {\"t\": \"pantalla\", \"de\": \"o4\", \"pts\": [[9.3, 5.9]], \"e\": 1}, {\"t\": \"corte\", \"de\": \"o3\", \"pts\": [[6.9, 4.2], [9.0, 5.4], [12.3, 7.2]], \"e\": 2}, {\"t\": \"pase\", \"de\": \"o1\", \"a\": \"o3\", \"e\": 3}, {\"t\": \"tiro\", \"de\": \"o3\", \"e\": 4}]}]}";
   var REGLAS =
     "Eres el ayudante de un entrenador de baloncesto español (liga femenina). Diseñas jugadas y ejercicios para su pizarra táctica.\n" +
     "Responde SOLO con un objeto JSON válido, sin texto antes ni después, sin ``` ni comentarios.\n\n" +
@@ -41,7 +42,15 @@
     "- Que sea realista: distancias y tiempos creíbles, nadie atraviesa a otra jugadora, el pase llega a quien está libre, y el tiro lo hace quien debe.\n" +
     "- Si el entrenador describe movimientos concretos, sigue SU descripción por encima del glosario. Si pide «a la izquierda» o «a la derecha», cuenta desde la grada mirando hacia el aro (izquierda = x pequeña).\n" +
     "- Si el entrenador da ejemplos suyos más abajo, copia su estilo, nombres y forma de dibujar.\n" +
-    "- Cuando hay una alternativa (si la defensa niega el pase, si cambia el bloqueo…), ponla en las notas, no en líneas extra.\n";
+    "- Cuando hay una alternativa (si la defensa niega el pase, si cambia el bloqueo…), ponla en las notas, no en líneas extra.\n" +
+    "\n# CÓMO PENSAR ANTES DE DIBUJAR\n" +
+    "- Empieza el JSON con un campo \"plan\": 3-5 frases cortas donde decides: quién tira, por dónde llega, qué bloqueos usa, qué hace cada una de las otras 4 y qué pasa si la defensa lo niega. Solo después escribe \"pasos\".\n" +
+    "- UN BLOQUEO SOLO VALE SI LA CORREDORA PASA PEGADA A ÉL: la flecha de la bloqueadora termina justo al lado del camino de la tiradora (a menos de 1 m), y esa tiradora tiene un corte, EN EL MISMO PASO, cuyos puntos pasan por ahí. Pon el bloqueo en \"e\":1 y el corte de la tiradora en \"e\":2. Si hay dos bloqueos seguidos (stagger), los dos están en fila sobre el camino de la tiradora.\n" +
+    "- La bloqueadora llega al sitio del bloqueo ANTES de que pase la tiradora: su pantalla va en un \"e\" menor o igual que el corte de la tiradora.\n" +
+    "- Las 5 deben hacer algo con sentido (bloquear, cortar, abrir espacio, ser la opción de seguridad). Nadie se queda quieta sin motivo, pero tampoco todas se mueven a la vez.\n" +
+    "- Jugada para tirador: la tirada sale tras recibir en movimiento y de cara al aro, desde una zona de 3 puntos (distancia al aro > 6.9). Si es de últimos segundos, es UNA acción decisiva y rápida con la segunda opción en las notas.\n" +
+    "- Nunca repitas los mismos movimientos de una jugada básica (pase, corte y tiro): usa bloqueos, señuelos y lectura de la defensa propios del nombre de la jugada que pide el entrenador.\n" +
+    "\n# EJEMPLO DE JUGADA BIEN HECHA (copia su nivel de detalle, no su contenido)\n" + EJEMPLO_ORO + "\n";
 
   var REGLAS_EJ =
     "\n# CUANDO ES UN EJERCICIO DE ENTRENAMIENTO\n" +
@@ -146,6 +155,25 @@
         var o = { t: l.t, de: l.de, pts: pts.map(function (q) { return [r1(q[0]), r1(q[1])]; }), id: "l" + Date.now().toString(36) + (idN++), _e: x.e };
         out.push(o); movers[l.de] = o; fin[l.de] = pts[pts.length - 1].slice();
       });
+      /* 1.b los bloqueos deben quedar pegados al camino de la corredora */
+      (function () {
+        out.forEach(function (o) {
+          if (o.t !== "pantalla") return;
+          var E = o.pts[o.pts.length - 1], mejor = null;
+          out.forEach(function (m) {
+            if (m === o || m.de === o.de || ["corte", "bote", "mueve"].indexOf(m.t) < 0 || Math.abs(m._e - o._e) > 1) return;
+            for (var q = 0; q + 1 < m.pts.length; q++) {
+              var A = m.pts[q], B = m.pts[q + 1], vx = B[0] - A[0], vy = B[1] - A[1], L2 = vx * vx + vy * vy || 1e-9, u = fijar(((E[0] - A[0]) * vx + (E[1] - A[1]) * vy) / L2, 0, 1), P = [A[0] + u * vx, A[1] + u * vy], dd = dist(E, P);
+              if (!mejor || dd < mejor.d) mejor = { d: dd, P: P };
+            }
+          });
+          if (mejor && mejor.d > 0.9) {
+            var dx = E[0] - mejor.P[0], dy = E[1] - mejor.P[1], n = Math.hypot(dx, dy) || 1, N = [mejor.P[0] + dx / n * 0.7, mejor.P[1] + dy / n * 0.7];
+            N = [fijar(N[0], -0.8, 15.8), fijar(N[1], -0.8, 14)];
+            if (dist(o.pts[0], N) >= 0.3) { o.pts[o.pts.length - 1] = [r1(N[0]), r1(N[1])]; fin[o.de] = N.slice(); }
+          }
+        });
+      })();
       /* 2.º las acciones de balón */
       var balonSig = balon;
       ls.forEach(function (x) {
@@ -219,6 +247,15 @@
     document.body.appendChild(v); v.querySelector("#iaVX").onclick = function () { v.remove(); };
     buscarVideos(consulta).then(function (L) { pintaVideos(v.querySelector("#iaVL"), L, jugada || consulta); }).catch(function (x) { v.querySelector("#iaVL").innerHTML = "<div>No salió: " + e(x && x.message || x) + "</div>"; });
   }
+  async function dibujarDesdeVideo(x, jugada, estado) {
+    var esEJ = typeof EJ !== "undefined" && EJ, glo = await glosarioUsuario(), ejs = ejemplosPara(jugada);
+    var sis = REGLAS + (esEJ ? REGLAS_EJ : "") + GLOSARIO + (glo ? "\n# GLOSARIO DEL ENTRENADOR (manda sobre lo anterior)\n" + glo + "\n" : "") + (ejs.length ? "\n# JUGADAS SUYAS PARECIDAS (imítalas en estilo y nombres; mismo formato que tu salida)\n" + JSON.stringify(ejs) + "\n" : "");
+    var usuario = (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + jugada + ".\nEl entrenador la ha encontrado explicada en este vídeo: «" + (x.titulo || "") + "»" + (x.fuente ? " (" + x.fuente + ")" : "") + (x.porque ? ". " + x.porque : "") + ".\nDibújala como se explica normalmente esa jugada en ese tipo de vídeo, con sus bloqueos y movimientos característicos.";
+    var j = sanear(leerJSON(await llamar(sis, usuario)), { ejercicio: esEJ, defensa: false });
+    cargarEnPizarra(j);
+    ["iaVideos", "iaMod"].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
+    aviso2("✓ Dibujada a partir de ese vídeo. Revísala y ajusta lo que quieras antes de guardar.");
+  }
   function pintaVideos(box, L, jugada) {
     if (!L.length) { box.innerHTML = "<div>No he encontrado vídeos. Prueba con otro nombre de la jugada.</div>"; return; }
     box.innerHTML = ""; L.forEach(function (x) {
@@ -226,8 +263,9 @@
       d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
       d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span></div>" : "") +
         "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") +
-        "<button class='gris' data-g style='align-self:flex-start'>⭐ Guardar en Centro de vídeo</button>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
+        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='naranja' data-d>✏️ Dibujar esta jugada</button><button class='gris' data-g>⭐ Guardar</button></div><div class='dm' style='font-size:12px;opacity:.75'></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
       box.appendChild(d);
+      var db = d.querySelector("[data-d]"), dm = d.querySelector(".dm"); db.onclick = function () { db.disabled = true; db.textContent = "Dibujando… (30 s)"; dm.textContent = "La IA no ve el vídeo: dibuja la jugada por su nombre y por lo que explica el título."; dibujarDesdeVideo(x, jugada).catch(function (z) { db.disabled = false; db.textContent = "✏️ Dibujar esta jugada"; dm.textContent = "No salió: " + (z && z.message || z); }); };
       var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : "✓ Guardado"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
       var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
     });
