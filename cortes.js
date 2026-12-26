@@ -25,7 +25,7 @@
   function fmt(t) { t = Math.max(0, Math.round(t)); var h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); }
   function lsGet(k, d) { try { var v = JSON.parse(localStorage.getItem(typeof LSK === "function" ? LSK(k) : k)); return v == null ? d : v; } catch (x) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(typeof LSK === "function" ? LSK(k) : k, JSON.stringify(v)); } catch (x) { /* nada */ } }
-  function cargaScript(src, listo) { if (document.querySelector('script[data-cx="' + src + '"]')) { listo(); return; } var s = document.createElement("script"); s.src = src; s.dataset.cx = src; s.onload = listo; s.onerror = function () { av("No se pudo cargar el reproductor (¿sin internet?)"); }; document.head.appendChild(s); }
+  function cargaScript(src, listo, fallo) { if (document.querySelector('script[data-cx="' + src + '"]')) { listo(); return; } var s = document.createElement("script"); s.src = src; s.dataset.cx = src; s.onload = listo; s.onerror = function () { if (fallo) fallo(); else av("No se pudo cargar el reproductor (¿sin internet?)"); }; document.head.appendChild(s); }
 
   /* ---------- galería guardada ---------- */
   function leer() { var r = (D.archivos || []).find(function (a) { return a.id === FILA; }); try { var x = JSON.parse((r && r.nombre) || "[]"); return Array.isArray(x) ? x : []; } catch (x2) { return []; } }
@@ -67,7 +67,7 @@
     for (var i = 0; i < A.length - 1; i++) if (seg <= A[i + 1].seg) return A[i].t + (seg - A[i].seg) * ((A[i + 1].t - A[i].t) / ((A[i + 1].seg - A[i].seg) || 1));
     var k = A.length - 2; return A[k + 1].t + (seg - A[k + 1].seg) * pend(k);
   }
-  function calcular(c) { if (c.man) return; var t = mapT(c.seg); c.ini = Math.max(0, t - S.padA + (c.aj || 0)); c.fin = t + S.padB + (c.aj || 0); }
+  function calcular(c) { if (c.man) return; var t = c.tf != null ? c.tf : mapT(c.seg); c.ini = Math.max(0, t - S.padA + (c.aj || 0)); c.fin = t + S.padB + (c.aj || 0); }
 
   /* ---------- reproductor (mismo manejo para YouTube, Vimeo y archivo) ---------- */
   function montarPlayer(fuente, archivoUrl) {
@@ -96,6 +96,118 @@
     var v = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u); if (v) return { tipo: "vimeo", id: v[1], url: u };
     if (/^https?:\/\//.test(u)) return { tipo: "url", url: u };
     return null;
+  }
+
+
+  /* ---------- leer el reloj del marcador que sale en el vídeo (sincronía automática) ---------- */
+  var OCR = { w: null };
+  function segDe(q, rest) { return q <= 4 ? (q - 1) * 600 + (600 - rest) : 2400 + (q - 5) * 300 + (300 - rest); }
+  function ocrWorker() {
+    if (OCR.w) return OCR.w;
+    var C = window.SF_TESS || {};
+    OCR.w = new Promise(function (res, rej) {
+      cargaScript(C.script || "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", function () {
+        var o = {}; if (C.workerPath) o.workerPath = C.workerPath; if (C.corePath) o.corePath = C.corePath; if (C.langPath) { o.langPath = C.langPath; o.gzip = false; }
+        Tesseract.createWorker("eng", 1, o).then(function (w) { return w.setParameters({ tessedit_char_whitelist: "0123456789:.", tessedit_pageseg_mode: "7" }).then(function () { res(w); }); }).catch(rej);
+      }, function () { rej(new Error("sin internet")); });
+    }).catch(function (x) { OCR.w = null; throw x; });
+    return OCR.w;
+  }
+  function buscar(v, t) {
+    return new Promise(function (res) {
+      var h = function () { v.removeEventListener("seeked", h); clearTimeout(to); res(); }, to = setTimeout(function () { v.removeEventListener("seeked", h); res(); }, 6000);
+      v.addEventListener("seeked", h); v.currentTime = Math.max(0, Math.min(t, (v.duration || 1e9) - 0.05));
+    }).then(function () { /* espera a que el fotograma nuevo esté pintado */
+      return new Promise(function (res) { if (!v.requestVideoFrameCallback) { setTimeout(res, 120); return; } var to = setTimeout(res, 400); v.requestVideoFrameCallback(function () { clearTimeout(to); res(); }); });
+    });
+  }
+  function esperaVideo(v) { return new Promise(function (res, rej) { if (v.readyState >= 1) { res(); return; } v.onloadedmetadata = function () { res(); }; v.onerror = function () { rej(new Error("vídeo")); }; }); }
+  async function leerReloj(v, t, box) {
+    await buscar(v, t);
+    var W = v.videoWidth, H = v.videoHeight; if (!W) return null;
+    var sx = box.x * W, sy = box.y * H, sw = Math.max(8, box.w * W), sh = Math.max(8, box.h * H), k = Math.max(1, 200 / sh);
+    var cv = document.createElement("canvas"); cv.width = Math.round(sw * k); cv.height = Math.round(sh * k);
+    var cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    var im = cx.getImageData(0, 0, cv.width, cv.height), d = im.data, n = d.length / 4, g = new Uint8Array(n), hist = new Array(256).fill(0), i;
+    for (i = 0; i < n; i++) { g[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) | 0; hist[g[i]]++; }
+    /* umbral de Otsu: separa números y fondo aunque cambie la luz */
+    var tot = n, sum = 0, sB = 0, wB = 0, mx = -1, th = 127; for (i = 0; i < 256; i++) sum += i * hist[i];
+    for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = tot - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, vb = wB * wF * (mB - mF) * (mB - mF); if (vb > mx) { mx = vb; th = i; } }
+    var claros = 0; for (i = 0; i < n; i++) if (g[i] > th) claros++;
+    var textoClaro = claros < n / 2; /* los números son la clase con menos píxeles */
+    for (i = 0; i < n; i++) { var esTexto = textoClaro ? g[i] > th : g[i] <= th, neg = esTexto ? 0 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = neg; d[i * 4 + 3] = 255; }
+    cx.putImageData(im, 0, 0);
+    var w = await ocrWorker(), r = await w.recognize(cv), tx = (r && r.data && r.data.text || "").trim();
+    var a = /(\d{1,2})\s*:\s*(\d{2})/.exec(tx); if (a) { var x = +a[1] * 60 + +a[2]; return x <= 600 ? x : null; }
+    var b = /(\d{1,2})\s*[.,]\s*(\d)/.exec(tx); if (b) { var y = +b[1] + (+b[2]) / 10; return y < 60 ? y : null; }
+    return null;
+  }
+  async function videoLector() {
+    if (S.vOCR && S.vOCR.src === S.obj) return S.vOCR;
+    var v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.playsInline = true; v.src = S.obj; await esperaVideo(v); S.vOCR = v; return v;
+  }
+  async function leerTodo(box, q0, prog) {
+    var v = await videoLector(), D = v.duration || 0, paso = window.SF_PASO || 20, lect = [], t, r;
+    for (t = 2; t < D - 1; t += paso) { r = await leerReloj(v, t, box); if (r != null) lect.push({ t: t, rest: r }); prog(Math.round(t / D * 100), lect.length); }
+    var q = q0, prev = null, ok = [];
+    lect.forEach(function (l) {
+      if (prev) {
+        var umbral = q >= 4 ? 240 : 420;
+        if (l.rest >= umbral && l.rest > prev.rest + 90) q++;
+        else if (l.rest > prev.rest + 2) return;
+        else if (prev.rest - l.rest > (l.t - prev.t) * 1.3 + 8) return;
+      }
+      var p = { q: q, rest: l.rest, t: l.t }; ok.push(p); prev = l;
+    });
+    /* si el reloj se queda parado, vale la primera lectura de ese valor */
+    /* entre cuartos (descanso) el vídeo avanza sin que corra el reloj: se ponen puntos de cierre para que no se estire */
+    var B = [], i; ok = ok.filter(function (p, j) { return !j || !(ok[j - 1].q === p.q && ok[j - 1].rest === p.rest); });
+    for (i = 0; i < ok.length; i++) {
+      var p0 = ok[i], p1 = ok[i + 1]; B.push({ seg: segDe(p0.q, p0.rest), t: p0.t, auto: 1 });
+      if (p1 && p1.q !== p0.q) { B.push({ seg: segDe(p0.q, 0), t: p0.t + p0.rest * 1.15, auto: 1 }); B.push({ seg: segDe(p1.q, 600 > 0 ? (p1.q <= 4 ? 600 : 300) : 0), t: Math.max(p0.t + p0.rest * 1.15 + 1, p1.t - (( p1.q <= 4 ? 600 : 300) - p1.rest)), auto: 1 }); }
+    }
+    return B;
+  }
+  async function afinar(c, box) {
+    var v = await videoLector(), t = mapT(c.seg), i, r, sr, d;
+    for (i = 0; i < 3; i++) {
+      r = await leerReloj(v, t, box); if (r == null) return false;
+      sr = segDe(c.q, r); d = c.seg - sr; if (Math.abs(d) > 150) return false; if (Math.abs(d) <= 0.7) break; t += d;
+    }
+    if (Math.abs(d) > 3) return false;
+    /* reloj parado (falta, tiempo muerto…): la jugada es el principio de la parada */
+    var r2 = await leerReloj(v, t + 1.5, box);
+    if (r2 != null && Math.abs(r2 - r) <= 0.7) { for (i = 0; i < 8; i++) { var r3 = await leerReloj(v, t - 2, box); if (r3 != null && Math.abs(r3 - r) <= 0.7) t -= 2; else break; } }
+    c.tf = Math.max(0, t); return true;
+  }
+
+
+  /* ---------- ventana para marcar dónde está el reloj ---------- */
+  function pedirCaja() {
+    var vid = S.q("#cxVid video"); if (!vid || !vid.videoWidth) { av("Primero carga el vídeo"); return; }
+    var m = document.createElement("div"); m.style.cssText = "position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px;overflow:auto";
+    m.innerHTML = "<div style='max-width:900px;width:100%'><b>Dibuja un recuadro alrededor del reloj del partido</b><div class='gr'>Pon antes el vídeo en un momento donde se vea el marcador. Arrastra con el dedo o el ratón.</div></div><div style='position:relative;max-width:900px;width:100%'><canvas id='cxCv' style='width:100%;border-radius:8px;touch-action:none;cursor:crosshair'></canvas></div><div class='fi' style='max-width:900px;width:100%'><span class='gr'>El vídeo empieza en el cuarto</span><select id='cxQ0' style='flex:0'><option>1</option><option>2</option><option>3</option><option>4</option></select><button id='cxLee' class='n'>Leer el vídeo entero</button><button id='cxNo'>Cancelar</button></div><div class='gr' id='cxPr' style='max-width:900px;width:100%'></div>";
+    S.cap.appendChild(m);
+    var cv = m.querySelector("#cxCv"); cv.width = vid.videoWidth; cv.height = vid.videoHeight; var cx = cv.getContext("2d"); cx.drawImage(vid, 0, 0);
+    var box = S.box, ini = null; m.querySelector("#cxQ0").value = String(S.q0 || 1);
+    function pinta() { cx.drawImage(vid, 0, 0); if (box) { cx.lineWidth = Math.max(3, cv.width / 300); cx.strokeStyle = "#f26a21"; cx.strokeRect(box.x * cv.width, box.y * cv.height, box.w * cv.width, box.h * cv.height); } }
+    pinta();
+    function pos(e) { var r = cv.getBoundingClientRect(); return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; }
+    cv.onpointerdown = function (e) { ini = pos(e); cv.setPointerCapture(e.pointerId); };
+    cv.onpointermove = function (e) { if (!ini) return; var p = pos(e); box = { x: Math.min(ini.x, p.x), y: Math.min(ini.y, p.y), w: Math.abs(p.x - ini.x), h: Math.abs(p.y - ini.y) }; pinta(); };
+    cv.onpointerup = function () { ini = null; };
+    m.querySelector("#cxNo").onclick = function () { m.remove(); };
+    m.querySelector("#cxLee").onclick = async function () {
+      if (!box || box.w < 0.01 || box.h < 0.01) { av("Dibuja primero el recuadro del reloj"); return; }
+      S.box = box; lsSet("sf_cortes_box", box); S.q0 = +m.querySelector("#cxQ0").value; this.disabled = true;
+      var pr = m.querySelector("#cxPr");
+      try {
+        pr.textContent = "Preparando el lector (la primera vez baja un poco de internet)…"; await ocrWorker();
+        var B = await leerTodo(box, S.q0, function (p, n) { pr.textContent = "Leyendo el reloj… " + p + " % · " + n + " lecturas"; });
+        if (B.length < 3) { pr.textContent = "No he podido leer el reloj. Prueba a dibujar el recuadro un poco más grande y solo sobre los números."; this.disabled = false; return; }
+        S.anchors = B; S.auto = B.length; S.clips.forEach(function (c) { delete c.tf; }); recalcula(); m.remove(); pintaPanel(); av("✓ Sincronizado: " + B.length + " puntos");
+      } catch (x) { pr.textContent = "No se pudo: " + (x && x.message || x); this.disabled = false; }
+    };
   }
 
   /* ---------- reproducción de cortes ---------- */
@@ -139,7 +251,7 @@
       '<div><div class="gr">Botones rápidos mientras ves el partido (guardan un corte en ese momento):</div><div class="tb" id="cxRap" style="margin-top:6px"></div></div>' +
       '</div><div class="cxd" id="cxPanel"></div></div>';
     document.body.appendChild(cap);
-    S = { cap: cap, q: function (s) { return cap.querySelector(s); }, ops: [], op: null, fuente: null, anchors: [], clips: [], padA: 10, padB: 6, chips: { pts: true }, eq: "", jug: "", act: -1, seguir: false, pl: null, tab: "crear", nombre: "", setId: "" };
+    S = { cap: cap, q: function (s) { return cap.querySelector(s); }, ops: [], op: null, fuente: null, anchors: [], clips: [], padA: 10, padB: 6, chips: { pts: true }, eq: "", jug: "", act: -1, seguir: false, pl: null, tab: "crear", nombre: "", setId: "", box: lsGet("sf_cortes_box", null), afinar: true, q0: 1 };
     S.q("#cxX").onclick = cerrar;
     S.q("#cxTabC").onclick = function () { S.tab = "crear"; pintaPanel(); }; S.q("#cxTabG").onclick = function () { S.tab = "gal"; pintaPanel(); };
     cap.querySelectorAll("[data-v]").forEach(function (b) { b.onclick = function () { if (S.pl) S.pl.vel(+b.dataset.v); }; });
@@ -148,7 +260,7 @@
     pintaRapidos(); pintaPanel(); bucle();
     partidosOpciones().then(function (o) { S.ops = o; pintaPanel(); });
   }
-  function cerrar() { if (S) { clearInterval(S.iv); try { if (S.pl) S.pl.pause(); } catch (x) { /* nada */ } if (S.obj) URL.revokeObjectURL(S.obj); S.cap.remove(); S = null; } }
+  function cerrar() { if (S) { clearInterval(S.iv); try { if (S.pl) S.pl.pause(); } catch (x) { /* nada */ } if (S.obj) URL.revokeObjectURL(S.obj); S.vOCR = null; S.cap.remove(); S = null; } }
 
   function pintaRapidos() {
     var box = S.q("#cxRap"), L = botonesRapidos();
@@ -172,6 +284,7 @@
     h += "<h4>3 · Sincronía (para que acierte el momento)</h4><div class='gr'>Pon el vídeo donde empieza cada cuarto y pulsa su botón. Con uno ya vale; con los cuatro es más exacto.</div><div class='tb' style='margin-top:6px'>";
     [1, 2, 3, 4].forEach(function (q) { var a = S.anchors.find(function (x) { return x.seg === (q - 1) * 600 && x.q; }); h += "<button data-q='" + q + "'" + (a ? " class='on'" : "") + ">Q" + q + (a ? " · " + fmt(a.t) : " aquí") + "</button>"; });
     h += "<button id='cxLimpia' class='p'>Borrar marcas</button></div>";
+    if (S.fuente && S.fuente.tipo === "archivo") h += "<div class='fi' style='margin-top:8px'><button id='cxAuto' class='n'>🕒 Sincronizar solo (lee el reloj del vídeo)</button><label class='gr'><input type='checkbox' id='cxAf'" + (S.afinar ? " checked" : "") + " style='min-width:0'> Afinar cada corte</label></div><div class='gr' id='cxAutoMsg'>" + (S.auto ? "✓ Sincronizado con " + S.auto + " lecturas del reloj." : "Solo con vídeo de archivo (no con enlace de YouTube).") + "</div>";
     var accs = S.op ? (S.accs || []) : [], eqs = [], jugs = [];
     accs.forEach(function (a) { if (a.eq && eqs.indexOf(a.eq) < 0) eqs.push(a.eq); });
     accs.forEach(function (a) { if (a.jug && (!S.eq || a.eq === S.eq) && jugs.indexOf(a.jug) < 0) jugs.push(a.jug); }); jugs.sort(function (a, b) { return a.localeCompare(b, "es"); });
@@ -198,7 +311,8 @@
       if (!S.pl) { av("Primero carga el vídeo"); return; } var n = +b.dataset.q, seg = (n - 1) * 600;
       S.anchors = S.anchors.filter(function (a) { return a.seg !== seg; }); S.anchors.push({ seg: seg, t: S.pl.t(), q: n }); recalcula(); pintaPanel(); av("Marcado el inicio de Q" + n);
     }; });
-    q("#cxLimpia").onclick = function () { S.anchors = []; recalcula(); pintaPanel(); };
+    q("#cxLimpia").onclick = function () { S.anchors = []; S.auto = 0; S.clips.forEach(function (c) { delete c.tf; }); recalcula(); pintaPanel(); };
+    if (q("#cxAuto")) { q("#cxAuto").onclick = pedirCaja; q("#cxAf").onchange = function () { S.afinar = this.checked; }; }
     q("#cxEq").onchange = function () { S.eq = this.value; S.jug = ""; pintaPanel(); };
     q("#cxJug").onchange = function () { S.jug = this.value; };
     P.querySelectorAll("[data-c]").forEach(function (b) { b.onclick = function () { S.chips[b.dataset.c] = !S.chips[b.dataset.c]; b.classList.toggle("on"); }; });
@@ -209,7 +323,16 @@
       if (!fs.length) { av("Marca al menos un tipo de jugada"); return; }
       var man = S.clips.filter(function (c) { return c.man; });
       var nuevos = S.accs.filter(function (a) { return (!S.eq || a.eq === S.eq) && (!S.jug || a.jug === S.jug) && fs.some(function (f) { return f(a); }); }).map(function (a) { return { seg: a.seg, q: a.q, rel: a.rel, jug: a.jug, eq: a.eq, acc: a.acc, pts: a.pts, aj: 0 }; });
-      nuevos.forEach(calcular); S.clips = man.concat(nuevos).sort(function (a, b) { return a.ini - b.ini; }); S.act = -1; pintaLista(); av(nuevos.length + " cortes");
+      nuevos.forEach(calcular); S.clips = man.concat(nuevos).sort(function (a, b) { return a.ini - b.ini; }); S.act = -1; pintaLista();
+      if (S.afinar && S.box && S.obj && S.fuente && S.fuente.tipo === "archivo" && nuevos.length <= 150) {
+        var gb = q("#cxGen"), tot = nuevos.length, hechos = 0, bien = 0; gb.disabled = true;
+        (async function () {
+          try { for (var i = 0; i < nuevos.length; i++) { gb.textContent = "Afinando " + (i + 1) + "/" + tot + "…"; if (await afinar(nuevos[i], S.box)) { bien++; calcular(nuevos[i]); } hechos++; if (!S) return; }
+            S.clips.sort(function (a, b) { return a.ini - b.ini; }); pintaLista(); av(bien + " de " + tot + " cortes afinados con el reloj"); }
+          catch (x) { av("No se pudo leer el reloj: " + (x && x.message || x)); }
+          finally { if (S) { gb.disabled = false; gb.textContent = "Generar cortes"; } }
+        })();
+      } else av(nuevos.length + " cortes");
     };
     q("#cxTodos").onclick = function () { if (S.clips.length) reproducir(0, true); };
     q("#cxVacia").onclick = function () { if (S.clips.length && confirm("¿Quitar todos los cortes de la lista?")) { S.clips = []; pintaLista(); } };
@@ -229,14 +352,14 @@
     L.querySelectorAll("[data-d]").forEach(function (b) { b.onclick = function () { S.clips.splice(+b.dataset.d, 1); S.act = -1; pintaLista(); }; });
     L.querySelectorAll("[data-s]").forEach(function (b) { b.onclick = function () { /* el vídeo está en el momento exacto de esta jugada: nueva marca de sincronía */
       if (!S.pl) return; var c = S.clips[+b.dataset.s]; S.anchors = S.anchors.filter(function (a) { return Math.abs(a.seg - c.seg) > 20 || a.q; }); S.anchors.push({ seg: c.seg, t: S.pl.t() }); c.aj = 0;
-      S.clips.forEach(function (x) { if (x !== c) x.aj = 0; }); recalcula(); av("Sincronizado con esta jugada"); }; });
+      S.clips.forEach(function (x) { x.aj = 0; delete x.tf; }); recalcula(); av("Sincronizado con esta jugada"); }; });
   }
 
   async function guardar() {
     if (!S.clips.length) { av("No hay cortes que guardar"); return; }
     var nom = prompt("Nombre para este conjunto de cortes:", S.nombre || (S.op ? S.op.local + " - " + S.op.visitante + (S.jug ? " · " + S.jug : "") : "Cortes")); if (!nom) return;
     S.nombre = nom; var L = leer(), id = S.setId || "c" + Date.now().toString(36);
-    var set = { id: id, nombre: nom, fecha: new Date().toISOString().slice(0, 10), partido: S.op ? { k: S.op.k, txt: S.op.txt } : null, fuente: S.fuente ? { tipo: S.fuente.tipo, id: S.fuente.id || "", url: S.fuente.tipo === "archivo" ? "" : (S.fuente.url || ""), nombre: S.fuente.nombre || "" } : null, anchors: S.anchors, padA: S.padA, padB: S.padB, clips: S.clips };
+    var set = { id: id, nombre: nom, fecha: new Date().toISOString().slice(0, 10), partido: S.op ? { k: S.op.k, txt: S.op.txt } : null, fuente: S.fuente ? { tipo: S.fuente.tipo, id: S.fuente.id || "", url: S.fuente.tipo === "archivo" ? "" : (S.fuente.url || ""), nombre: S.fuente.nombre || "" } : null, anchors: S.anchors, box: S.box, padA: S.padA, padB: S.padB, clips: S.clips };
     var i = L.findIndex(function (x) { return x.id === id; }); if (i >= 0) L[i] = set; else L.unshift(set);
     S.setId = id; if (await escribir(L)) av("✓ Guardado en la galería"); else av("No se pudo guardar");
   }
@@ -249,7 +372,7 @@
   }
   async function abrirSet(s) {
     if (!s) return;
-    S.tab = "crear"; S.setId = s.id; S.nombre = s.nombre; S.anchors = s.anchors || []; S.clips = s.clips || []; S.padA = s.padA || 10; S.padB = s.padB || 6; S.act = -1;
+    S.tab = "crear"; S.setId = s.id; S.nombre = s.nombre; S.anchors = s.anchors || []; S.box = s.box || S.box; S.clips = s.clips || []; S.padA = s.padA || 10; S.padB = s.padB || 6; S.act = -1;
     S.op = s.partido ? (S.ops.find(function (o) { return o.k === s.partido.k; }) || null) : null; S.accs = []; S.fuente = s.fuente || null;
     if (S.op) { try { await cargarAcciones(); S.accs = accionesDe(S.op); } catch (x) { /* nada */ } }
     if (s.fuente && s.fuente.tipo !== "archivo") montarPlayer(s.fuente);
