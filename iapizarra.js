@@ -237,12 +237,22 @@
   var CLAVE_VOT = "sf_videos_votos";
   function votos() { try { var v = JSON.parse(localStorage.getItem(CLAVE_VOT) || "{}") || {}; return { buenos: v.buenos || [], malos: v.malos || [] }; } catch (x) { return { buenos: [], malos: [] }; } }
   function votar(x, bueno) { var v = votos(); if (bueno) { if (x.fuente && v.buenos.indexOf(x.fuente) < 0) v.buenos.unshift(x.fuente); v.buenos = v.buenos.slice(0, 12); } else { if (v.malos.indexOf(x.url) < 0) v.malos.unshift(x.url); v.malos = v.malos.slice(0, 200); } try { localStorage.setItem(CLAVE_VOT, JSON.stringify(v)); } catch (z) { /* nada */ } }
+  /* memoria de búsquedas: la misma búsqueda no se vuelve a pagar durante 30 días */
+  function cacheVid(c, v) {
+    var k = "sf_vid_cache", o = {}; try { o = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (z) { o = {}; }
+    var id = String(c).toLowerCase().trim();
+    if (v === undefined) { var h = o[id]; return h && Date.now() - h.t < 30 * 864e5 ? h.v : null; }
+    o[id] = { t: Date.now(), v: v }; var ks = Object.keys(o); if (ks.length > 60) { ks.sort(function (x, y) { return o[x].t - o[y].t; }).slice(0, ks.length - 60).forEach(function (q) { delete o[q]; }); }
+    try { localStorage.setItem(k, JSON.stringify(o)); } catch (z) { /* nada */ }
+  }
   async function buscarVideos(consulta) {
+    var gu = cacheVid(consulta); if (gu && gu.length) { var mm = votos().malos; var f = gu.filter(function (x) { return mm.indexOf(x.url) < 0; }); if (f.length) return f; }
     var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
     var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/videos", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ consulta: consulta, malos: votos().malos, buenos: votos().buenos }) });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
-    return d.resultados || [];
+    var res = d.resultados || []; if (res.length) cacheVid(consulta, res);
+    return res;
   }
   var FILA_VID = "_videos_jugadas", CLAVE_VID = "sf_videos_jugadas";
   async function guardarVideo(x, jugada) {
@@ -282,13 +292,26 @@
   }
   function catalogo() {
     var v = document.createElement("div"); v.id = "iaCat"; v.style.cssText = "position:fixed;inset:0;z-index:9100;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:12px";
-    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:1000px;max-height:96vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Vídeos de jugadas</h3><div style='opacity:.7;font-size:13px;margin-bottom:8px'>Elige un nombre o escribe otro. La IA busca vídeos donde un entrenador la explica.</div><div id='iaCh'></div><div id='iaCr' style='margin-top:14px'></div><div style='margin-top:12px'><button class='gris' id='iaCx'>Cerrar</button></div></div>";
+    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:1000px;max-height:96vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Vídeos de jugadas</h3><div style='opacity:.7;font-size:13px;margin-bottom:8px'>Elige un nombre o escribe otro. La IA busca vídeos donde un entrenador la explica.</div><div style='margin-bottom:8px'><button class='naranja' id='iaGd'>⭐ Mis vídeos guardados</button></div><div id='iaCh'></div><div id='iaCr' style='margin-top:14px'></div><div style='margin-top:12px'><button class='gris' id='iaCx'>Cerrar</button></div></div>";
     document.body.appendChild(v); v.querySelector("#iaCx").onclick = function () { v.remove(); };
     function buscar(nombre, en) {
       var r = v.querySelector("#iaCr"); r.innerHTML = "<div style='opacity:.8'>Buscando vídeos de «" + e(nombre) + "»… (20-40 segundos)</div><div id='iaCg' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px'></div>"; r.scrollIntoView({ behavior: "smooth", block: "nearest" });
       buscarVideos(en + " basketball play breakdown explained coach whiteboard").then(function (L) { r.firstChild.textContent = L.length ? "Vídeos de «" + nombre + "»" : ""; pintaVideos(r.querySelector("#iaCg"), L, nombre); }).catch(function (x) { r.firstChild.textContent = "No salió: " + (x && x.message || x); });
     }
     montarCat(v.querySelector("#iaCh"), buscar);
+    v.querySelector("#iaGd").onclick = async function () {
+      var r = v.querySelector("#iaCr"), lista = [], aviso_ = "";
+      try { lista = JSON.parse(localStorage.getItem(CLAVE_VID) || "[]") || []; } catch (z) { lista = []; }
+      var nl = lista.length;
+      if (typeof modoNube !== "undefined" && modoNube) {
+        try { var q = await nube.from("archivos").select("nombre").eq("id", FILA_VID).limit(1); if (q.error) aviso_ = "No pude leer tu cuenta: " + q.error.message; else if (q.data && q.data[0]) { ((JSON.parse(q.data[0].nombre) || {}).l || []).forEach(function (y) { if (!lista.some(function (z) { return z.url === y.url; })) lista.push(y); }); } else aviso_ = "En tu cuenta todavía no hay ninguno guardado."; } catch (z) { aviso_ = "No pude leer tu cuenta: " + (z && z.message || z); }
+      }
+      r.innerHTML = "<div style='font-weight:700;margin-bottom:6px'>⭐ Guardados: " + lista.length + " <span style='font-weight:400;opacity:.7'>(en este aparato: " + nl + ")</span></div>" + (aviso_ ? "<div style='color:#b3261e;margin-bottom:6px'>" + e(aviso_) + "</div>" : "") +
+        "<input id='iaGq' type='search' placeholder='Buscar por nombre: flex, BLOB…' style='width:100%;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;margin-bottom:10px'><div id='iaGg' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px'></div>";
+      var nn2 = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+      var pinta2 = function () { var f = nn2(r.querySelector("#iaGq").value); pintaVideos(r.querySelector("#iaGg"), lista.filter(function (x) { return !f || nn2(x.titulo + " " + x.jugada + " " + x.fuente).indexOf(f) >= 0; }), ""); };
+      r.querySelector("#iaGq").oninput = pinta2; pinta2();
+    };
   }
   function verVideos(consulta, jugada) {
     var v = document.createElement("div"); v.id = "iaVideos"; v.style.cssText = "position:fixed;inset:0;z-index:270;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:14px";
