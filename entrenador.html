@@ -1450,12 +1450,13 @@ async function guardarCarpMulti(cambios) {
   if (await guardarFila("archivos", fila)) { const i = D.archivos.findIndex(x => x.id === fila.id); if (i >= 0) D.archivos[i] = Object.assign({}, D.archivos[i], fila); else D.archivos.push(fila); return true; }
   return false;
 }
-const colorCarp = (tipo, ruta) => (carpMeta()[tipo + "|" + ruta] || {}).c || COLORES_CARP[0];
+const colorCarp = (tipo, ruta) => (carpMeta()[tipo + "|" + ruta] || {}).c || (ruta.includes("/") ? colorCarp(tipo, ruta.split("/")[0]) : COLORES_CARP[0]);
 const escudoCarp = (tipo, ruta) => {
   const m = carpMeta()[tipo + "|" + ruta] || {}; if (m.u) return m.u; if (m.e === "-") return "";
   const E = (typeof CAL !== "undefined" && CAL.escudos) || {}, n = calNorm(m.e || ultimo(ruta)); if (!n) return "";
   if (E[n]) return E[n];
-  const k = Object.keys(E).find(k => k && Math.min(k.length, n.length) >= 4 && (k.includes(n) || n.includes(k))); return k ? E[k] : "";
+  const k = Object.keys(E).find(k => k && Math.min(k.length, n.length) >= 4 && (k.includes(n) || n.includes(k))); if (k) return E[k];
+  return ruta.includes("/") ? escudoCarp(tipo, ruta.split("/")[0]) : "";
 };
 const iconoCarp = (tipo, c, t) => { const u = escudoCarp(tipo, c.ruta); return u ? `<img src="${esc(u)}" alt="" style="height:${t}px;width:${t}px;object-fit:contain;display:block" referrerpolicy="no-referrer">` : SVG_CARPETA(t).replace("#e0602a", colorCarp(tipo, c.ruta)); };
 const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
@@ -1473,8 +1474,9 @@ const insigniaSvg = (nombre, col, forma, urlEsc) => {
 };
 const tarjetaCarp = (tipo, c) => {
   const mm = carpMeta()[tipo + "|" + c.ruta] || {};
-  if (mm.p === "e" || mm.p === "r") return `<div class="vista cvv cins">${insigniaSvg(ultimo(c.nombre || c.ruta), colorCarp(tipo, c.ruta), mm.p, esc(escudoCarp(tipo, c.ruta)))}</div>`;
-  if (mm.p === "n") { const col = colorCarp(tipo, c.ruta), u = escudoCarp(tipo, c.ruta); return `<div class="vista cvv cnom" style="background:linear-gradient(135deg,${col},${col}bb)">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(ultimo(c.nombre || c.ruta))}</b></div>`; }
+  const pe = mm.p || (PORTADA === "nombre" ? "e" : "");
+  if (pe === "e" || pe === "r") return `<div class="vista cvv cins">${insigniaSvg(ultimo(c.nombre || c.ruta), colorCarp(tipo, c.ruta), pe, esc(escudoCarp(tipo, c.ruta)))}</div>`;
+  if (pe === "n") { const col = colorCarp(tipo, c.ruta), u = escudoCarp(tipo, c.ruta); return `<div class="vista cvv cnom" style="background:linear-gradient(135deg,${col},${col}bb)">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(ultimo(c.nombre || c.ruta))}</b></div>`; }
   const pv = tipo === "planes" ? [] : elemsCarp(tipo, c.ruta).slice(0, 3);
   return `<div class="vista cvv">${pv.length ? `<div class="cpv">${pv.map(x => `<div class="cm" data-mini="${esc(x.id)}">${MINIS[x.id + "|" + x.actualizada] || ICONO[tipo]}</div>`).join("")}</div>` : `<div class="cvac">${c.n ? "" : "Vacía"}</div>`}<span class="cbadge">${iconoCarp(tipo, c, 34)}</span></div>`;
 };
