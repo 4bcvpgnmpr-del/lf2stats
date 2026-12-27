@@ -1540,6 +1540,11 @@ function pintarCarpetas(v, tipo) {
   if (typeof CAL !== "undefined" && !CAL.escudos && !ESC_PEDIDO) { ESC_PEDIDO = true; cargarEscudos().then(() => { if (seccion === tipo && !vistaDetalle) pintar(); }).catch(() => { /* sin escudos */ }); }
   const plano = hayFiltro();
   let items = ordenarLista(filtrar(tipo, plano), "actualizada", "nombre");
+  if (tipo === "jugadas" && carpeta && !plano) {
+    const mc = carpMeta()[tipo + "|" + carpeta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(carpeta));
+    const igual = (q) => !!q && !!nm && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
+    if (nm) { const ya = new Set(items.map(x => x.id)); const extra = filtrar(tipo, true).filter(x => !ya.has(x.id) && !ajena(x) && igual(calNorm((x.data && x.data.equipo) || ""))); if (extra.length) items = ordenarLista(items.concat(extra), "actualizada", "nombre"); }
+  }
   const carsTodas = plano ? [] : ordenarLista(carpetasDe(tipo), "ult", "nombre");
   const partir = !plano && carsTodas.some(c => kindCarp(tipo, c.ruta) === "e") && carsTodas.some(c => kindCarp(tipo, c.ruta) === "t");
   const carsBase = !partir ? carsTodas : [...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "e").sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), ...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "t")].filter(c => KIND_VER === "todo" || kindCarp(tipo, c.ruta) === KIND_VER);
