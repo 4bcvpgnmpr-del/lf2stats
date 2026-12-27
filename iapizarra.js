@@ -241,20 +241,36 @@
     return "ok";
   }
   function idYT(u) { var y = /(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(String(u || "")); return y ? y[1] : ""; }
+  var CATALOGO = [["Ataques y sistemas", [["Flex", "flex offense"], ["UCLA", "UCLA cut offense"], ["Motion (movimientos libres)", "motion offense"], ["Princeton", "Princeton offense"], ["Triángulo", "triangle offense"], ["Shuffle", "shuffle offense"], ["Dribble drive (DDM)", "dribble drive motion offense"], ["5 abierto (5-out)", "5 out motion offense"], ["4 abierto 1 dentro", "4 out 1 in motion offense"], ["1-4 alto", "1-4 high offense"], ["1-4 bajo", "1-4 low offense"], ["Horns (cuernos)", "horns offense"], ["Caja (box)", "box set offense"], ["Spain pick and roll", "Spain pick and roll"], ["Chicago", "Chicago action offense"], ["Hawk", "Hawk offense"], ["Pistol", "pistol action"], ["Zoom", "zoom action"], ["Carolina", "Carolina offense"], ["Ataque de continuidad", "continuity offense"], ["Quick hitters (jugadas rápidas)", "quick hitters"]]], ["Bloqueos y cortes", [["Bloqueo directo (pick and roll)", "pick and roll"], ["Pick and pop", "pick and pop"], ["Mano a mano (DHO)", "dribble handoff DHO"], ["Stagger (escalera)", "stagger screen"], ["Elevator (puertas)", "elevator screen"], ["Pin down", "pin down screen"], ["Flare screen", "flare screen"], ["Bloqueo ciego (back screen)", "back screen"], ["Cross screen", "cross screen"], ["Screen the screener", "screen the screener"], ["Ram screen", "ram screen"], ["Zipper", "zipper cut"], ["Floppy", "floppy offense"], ["Corte backdoor", "backdoor cut"], ["Corte UCLA", "UCLA cut"], ["Wedge screen", "wedge screen"], ["Veer", "veer screen"], ["Slip the screen", "slip the screen"], ["Drag screen", "drag screen"], ["Ghost screen", "ghost screen"], ["Rip screen", "rip screen"], ["Hammer", "hammer action"], ["Alley-oop (lob)", "alley oop lob play"], ["Pasar y cortar (give and go)", "give and go"], ["Skip pass", "skip pass"]]], ["Saque de fondo", [["Saque de fondo (en general)", "baseline out of bounds plays BLOB"], ["BLOB en caja", "BLOB box set"], ["BLOB stack", "BLOB stack"], ["BLOB línea", "BLOB line set"], ["BLOB 1-4", "BLOB 1-4 flat"], ["BLOB diamante", "BLOB diamond"], ["BLOB para tirador", "BLOB three point shooter"], ["BLOB alley-oop", "BLOB lob"], ["BLOB contra zona", "BLOB against zone"]]], ["Saque de banda", [["Saque de banda (en general)", "sideline out of bounds plays SLOB"], ["SLOB para tirador de 3", "SLOB three point shooter"], ["SLOB stack", "SLOB stack"], ["SLOB elevator", "SLOB elevator screen"], ["SLOB alley-oop", "SLOB lob"], ["SLOB contra zona", "SLOB against zone"], ["SLOB con bloqueo ciego", "SLOB back screen"]]], ["Últimos segundos", [["Último segundo: tiro de 3", "last second three pointer play"], ["Jugada con 5 segundos", "5 seconds left play"], ["Saque de banda para ganar", "last second sideline out of bounds play"], ["Saque de fondo para ganar", "last second baseline out of bounds play"], ["Tiro de la victoria", "game winning play basketball"], ["Dos por uno (2 for 1)", "2 for 1 basketball"], ["Saque de pista entera", "full court inbound play"]]], ["Contra zona", [["Ataque a zona 2-3", "zone offense against 2-3 zone"], ["Ataque a zona 3-2", "zone offense against 3-2 zone"], ["Ataque a zona 1-3-1", "zone offense against 1-3-1 zone"], ["Ataque a zona 1-2-2", "zone offense against 1-2-2 zone"], ["Ataque a zona match-up", "offense against match-up zone"], ["Poste alto contra zona", "high post flash zone offense"], ["Overload contra zona", "zone offense overload"]]], ["Defensas", [["Defensa individual (principios)", "man to man defense principles"], ["Zona 2-3", "2-3 zone defense"], ["Zona 3-2", "3-2 zone defense"], ["Zona 1-3-1", "1-3-1 zone defense"], ["Zona 1-2-2", "1-2-2 zone defense"], ["Zona match-up", "match-up zone defense"], ["Box and one", "box and one defense"], ["Triángulo y dos", "triangle and two defense"], ["Ayudas y rotaciones", "help defense rotations"], ["Defensa del bloqueo directo", "pick and roll defense"], ["Defensa del pin down", "pin down defense"], ["Defensa del mano a mano", "dribble handoff defense"]]], ["Presión", [["Presión toda la pista 1-2-1-1", "1-2-1-1 full court press"], ["Presión 2-2-1", "2-2-1 press"], ["Presión 1-3-1", "1-3-1 press"], ["Presión al hombre", "full court man to man press"], ["Presión tras canasta", "press after made basket"], ["Trap (doblaje)", "trap press basketball"], ["Ataque a la presión", "press break"]]], ["Transición", [["Contraataque", "fast break basketball"], ["Transición 3 carriles", "3 lane fast break"], ["Contraataque 3 contra 2", "3 on 2 fast break"], ["Ataque temprano (early offense)", "early offense"], ["Defensa de la transición", "transition defense"]]], ["Ejercicios", [["Calentamiento", "basketball warm up drills"], ["Tiro", "shooting drills"], ["Pase y bote", "ball handling passing drills"], ["Finalizaciones", "finishing drills"], ["Juego reducido 3x3 / 4x4", "small sided games basketball drills"], ["5 contra 0 (jugadas)", "5 on 0 offense drills"], ["Shell drill (defensa)", "shell drill defense"], ["Cierres de línea (closeouts)", "closeout drills"], ["Rebote", "rebounding drills"], ["Transición", "transition drills"]]]];
+  function catalogo(inicial) {
+    var v = document.createElement("div"); v.id = "iaCat"; v.style.cssText = "position:fixed;inset:0;z-index:9100;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:12px";
+    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:1000px;max-height:96vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Vídeos de jugadas</h3><div style='opacity:.7;font-size:13px;margin-bottom:8px'>Elige un nombre o escribe otro. La IA busca vídeos donde un entrenador la explica.</div>" +
+      "<input id='iaCq' type='search' placeholder='Filtrar o escribir otro nombre (flex, stagger, BLOB, zona 2-3…)' style='width:100%;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit'>" +
+      "<div id='iaCc' style='display:flex;gap:6px;flex-wrap:wrap;margin:10px 0'></div><div id='iaCn' style='display:flex;gap:6px;flex-wrap:wrap;max-height:210px;overflow:auto;padding:2px'></div>" +
+      "<div id='iaCr' style='margin-top:14px'></div><div style='margin-top:12px'><button class='gris' id='iaCx'>Cerrar</button></div></div>";
+    document.body.appendChild(v);
+    var cat = "", q = v.querySelector("#iaCq"), nn = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+    v.querySelector("#iaCx").onclick = function () { v.remove(); };
+    function buscar(nombre, en) {
+      var r = v.querySelector("#iaCr"); r.innerHTML = "<div style='opacity:.8'>Buscando vídeos de «" + e(nombre) + "»… (20-40 segundos)</div><div id='iaCg' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px'></div>"; r.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      buscarVideos(en + " basketball play breakdown explained coach whiteboard").then(function (L) { r.firstChild.textContent = L.length ? "Vídeos de «" + nombre + "»" : ""; pintaVideos(r.querySelector("#iaCg"), L, nombre); }).catch(function (x) { r.firstChild.textContent = "No salió: " + (x && x.message || x); });
+    }
+    function pinta() {
+      var f = nn(q.value), cc = v.querySelector("#iaCc"), cn = v.querySelector("#iaCn");
+      cc.innerHTML = ""; [["", "Todas"]].concat(CATALOGO.map(function (c) { return [c[0], c[0]]; })).forEach(function (c) { var b = document.createElement("button"); b.className = cat === c[0] ? "naranja" : "gris"; b.textContent = c[1]; b.onclick = function () { cat = c[0]; pinta(); }; cc.appendChild(b); });
+      cn.innerHTML = ""; var n = 0;
+      CATALOGO.forEach(function (c) { if (cat && c[0] !== cat) return; c[1].forEach(function (it) { if (f && nn(it[0] + " " + it[1]).indexOf(f) < 0) return; n++; var b = document.createElement("button"); b.className = "gris"; b.style.fontSize = "13px"; b.textContent = it[0]; b.onclick = function () { buscar(it[0], it[1]); }; cn.appendChild(b); }); });
+      if (q.value.trim().length > 2) { var o = document.createElement("button"); o.className = "naranja"; o.textContent = "🔎 Buscar vídeos de «" + q.value.trim() + "»"; o.onclick = function () { buscar(q.value.trim(), q.value.trim()); }; cn.insertBefore(o, cn.firstChild); }
+      else if (!n) cn.textContent = "Nada con ese nombre.";
+    }
+    q.oninput = pinta; q.onkeydown = function (ev) { if (ev.key === "Enter" && q.value.trim().length > 2) buscar(q.value.trim(), q.value.trim()); };
+    if (inicial) q.value = inicial; pinta();
+  }
   function verVideos(consulta, jugada) {
     var v = document.createElement("div"); v.id = "iaVideos"; v.style.cssText = "position:fixed;inset:0;z-index:270;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:14px";
     v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:900px;max-height:94vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Cómo se juega en partidos reales</h3><div style='opacity:.7;font-size:13px;margin-bottom:10px'>Búsqueda: " + e(consulta) + "</div><div id='iaVL' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px'><div style='opacity:.8'>Buscando en internet… (20-40 segundos)</div></div><div style='margin-top:12px'><button class='gris' id='iaVX'>Cerrar</button></div></div>";
     document.body.appendChild(v); v.querySelector("#iaVX").onclick = function () { v.remove(); };
     buscarVideos(consulta).then(function (L) { pintaVideos(v.querySelector("#iaVL"), L, jugada || consulta); }).catch(function (x) { v.querySelector("#iaVL").innerHTML = "<div>No salió: " + e(x && x.message || x) + "</div>"; });
-  }
-  async function dibujarDesdeVideo(x, jugada, estado) {
-    var esEJ = typeof EJ !== "undefined" && EJ, glo = await glosarioUsuario(), ejs = ejemplosPara(jugada);
-    var sis = REGLAS + (esEJ ? REGLAS_EJ : "") + GLOSARIO + (glo ? "\n# GLOSARIO DEL ENTRENADOR (manda sobre lo anterior)\n" + glo + "\n" : "") + (ejs.length ? "\n# JUGADAS SUYAS PARECIDAS (imítalas en estilo y nombres; mismo formato que tu salida)\n" + JSON.stringify(ejs) + "\n" : "");
-    var usuario = (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + jugada + ".\nEl entrenador la ha encontrado explicada en este vídeo: «" + (x.titulo || "") + "»" + (x.fuente ? " (" + x.fuente + ")" : "") + (x.porque ? ". " + x.porque : "") + ".\nDibújala como se explica normalmente esa jugada en ese tipo de vídeo, con sus bloqueos y movimientos característicos.";
-    var j = sanear(leerJSON(await llamar(sis, usuario)), { ejercicio: esEJ, defensa: false });
-    cargarEnPizarra(j);
-    ["iaVideos", "iaMod"].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
-    aviso2("✓ Dibujada a partir de ese vídeo. Revísala y ajusta lo que quieras antes de guardar.");
   }
   function pintaVideos(box, L, jugada) {
     if (!L.length) { box.innerHTML = "<div>No he encontrado vídeos. Prueba con otro nombre de la jugada.</div>"; return; }
@@ -262,10 +278,9 @@
       var id = idYT(x.url), seguro = /^https:\/\//.test(String(x.url || "")), d = document.createElement("div");
       d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
       d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span></div>" : "") +
-        "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") +
-        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='naranja' data-d>✏️ Dibujar esta jugada</button><button class='gris' data-g>⭐ Guardar</button></div><div class='dm' style='font-size:12px;opacity:.75'></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
+        "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") + (x.explicacion ? "<details style='font-size:12.5px;opacity:.85'><summary>Cómo se juega según esta página</summary>" + e(x.explicacion) + "</details>" : "") +
+        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='gris' data-g>⭐ Guardar en Centro de vídeo</button></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
       box.appendChild(d);
-      var db = d.querySelector("[data-d]"), dm = d.querySelector(".dm"); db.onclick = function () { db.disabled = true; db.textContent = "Dibujando… (30 s)"; dm.textContent = "La IA no ve el vídeo: dibuja la jugada por su nombre y por lo que explica el título."; dibujarDesdeVideo(x, jugada).catch(function (z) { db.disabled = false; db.textContent = "✏️ Dibujar esta jugada"; dm.textContent = "No salió: " + (z && z.message || z); }); };
       var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : "✓ Guardado"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
       var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
     });
@@ -292,13 +307,13 @@
     m.innerHTML = "<style>" + CSS + "</style><div class='caja'><h3>✨ " + (esEJ ? "Crear ejercicio con IA" : "Crear jugada con IA") + "</h3><div class='hint' style='opacity:.7;font-size:13px'>Cuéntalo como se lo dirías a tu ayudante. Usa los nombres de siempre: flex, UCLA, stagger, caja, horns…</div>" +
       "<textarea id='iaTxt' placeholder='" + e(ejemplos[0]) + "'></textarea><div class='eg'>" + ejemplos.map(function (x, i) { return "<button class='gris' data-ej='" + i + "'>" + e(x) + "</button>"; }).join("") + "</div>" +
       "<div class='fi'><label><input type='checkbox' id='iaDef'> Con defensa dibujada</label><label>Propuestas: <select id='iaN'><option value='1'>1 (la mejor)</option><option value='3' selected>3 para elegir</option></select></label></div>" +
-      "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaVid'>🎥 Buscar vídeos</button><button class='gris' id='iaGlo'>📖 Mi glosario</button><button class='gris' id='iaNo'>Cerrar</button></div><div class='estado' id='iaEst'></div>" +
+      "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaVid'>🎥 Vídeos de jugadas</button><button class='gris' id='iaGlo'>📖 Mi glosario</button><button class='gris' id='iaNo'>Cerrar</button></div><div class='estado' id='iaEst'></div>" +
       "<div id='iaGloBox' style='display:none'><div class='hint' style='font-size:13px;opacity:.75;margin:6px 0'>Enséñale tus nombres. Una por línea: «Nombre: cómo se juega». Tiene prioridad sobre lo que ya sabe.</div><textarea id='iaGloTxt' style='min-height:140px' placeholder='Ej.: Pistola: el base pasa al ala y corta al aro; el pívot sube a bloquearle al alero…'></textarea><div class='fi'><button class='naranja' id='iaGloOk'>Guardar glosario</button></div></div></div>";
     document.body.appendChild(m);
     var $q = function (s) { return m.querySelector(s); };
     m.querySelectorAll("[data-ej]").forEach(function (b) { b.onclick = function () { $q("#iaTxt").value = ejemplos[+b.dataset.ej]; }; });
     $q("#iaNo").onclick = function () { m.remove(); };
-    $q("#iaVid").onclick = function () { var ped = $q("#iaTxt").value.trim(); if (ped.length < 4) { $q("#iaEst").textContent = "Escribe el nombre de la jugada (por ejemplo: flex, UCLA y stagger)."; return; } verVideos(ped + (esEJ ? " ejercicio baloncesto" : " baloncesto jugada"), ped.slice(0, 60)); };
+    $q("#iaVid").onclick = function () { catalogo(""); };
     $q("#iaGlo").onclick = async function () { var bx = $q("#iaGloBox"); bx.style.display = bx.style.display === "none" ? "block" : "none"; if (bx.style.display === "block") $q("#iaGloTxt").value = await glosarioUsuario(); };
     $q("#iaGloOk").onclick = async function () { await guardarGlosario($q("#iaGloTxt").value); aviso2("Glosario guardado"); };
     $q("#iaGo").onclick = async function () {
@@ -319,7 +334,21 @@
     };
   }
   /* ---- vista previa: varias propuestas para elegir ---- */
+  var ULTIMAS = null;
+  function boton_volver() {
+    if (document.getElementById("iaVolverProp") || !ULTIMAS) return;
+    var b = document.createElement("button"); b.id = "iaVolverProp"; b.className = "naranja";
+    b.style.cssText = "position:fixed;left:12px;bottom:14px;z-index:8000;box-shadow:0 4px 14px rgba(0,0,0,.35);border-radius:999px;padding:10px 16px";
+    b.innerHTML = "↩ Ver las otras propuestas <span id='iaVolverX' style='margin-left:10px;opacity:.8'>✕</span>";
+    b.onclick = function (ev) { if (ev.target && ev.target.id === "iaVolverX") { b.remove(); return; } b.remove(); reabrirPropuestas(); };
+    document.body.appendChild(b);
+  }
+  function reabrirPropuestas() {
+    if (!ULTIMAS || document.getElementById("iaMod")) return;
+    var m = document.createElement("div"); m.id = "iaMod"; m.innerHTML = "<style>" + CSS + "</style><div class='caja'></div>"; document.body.appendChild(m); elegir(m, ULTIMAS);
+  }
   function elegir(m, lista) {
+    ULTIMAS = lista;
     var caja = m.querySelector(".caja"); caja.style.maxWidth = "1040px"; var paradas = [];
     caja.innerHTML = "<h3>Elige la que más te guste</h3><div class='hint' style='opacity:.7;font-size:13px;margin-bottom:8px'>Pulsa «Ver animada» para verla moverse. «Usar esta» la abre en la pizarra para retocarla.</div><div id='iaOps' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px'></div><div class='fi'><button class='gris' id='iaVolver'>Cerrar</button></div>";
     var cont = caja.querySelector("#iaOps");
@@ -333,8 +362,8 @@
         paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); paradas.length = 0;
         try { var jj = normalizar(JSON.parse(JSON.stringify(j))); fijarCampo(jj); sp = animarJugada(jj, pv, 1300, { alAcabar: function () { try { pv.innerHTML = svgPaso(jj, 0, {}); } catch (x) { /* nada */ } } }); paradas.push(sp); } catch (x) { aviso2("No se pudo animar"); }
       };
-      d.querySelector("[data-w]").onclick = function () { verVideos(j.nombre + " baloncesto jugada " + j.tipo, j.nombre); };
-      d.querySelector("[data-u]").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); cargarEnPizarra(j); m.remove(); aviso2("✓ Abierta. Revísala y ajusta lo que quieras antes de guardar."); };
+      d.querySelector("[data-w]").onclick = function () { verVideos(j.nombre + " baloncesto jugada " + j.tipo, j.nombre + ". " + String(j.notas || "").slice(0, 300)); };
+      d.querySelector("[data-u]").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); cargarEnPizarra(j); m.remove(); boton_volver(); aviso2("✓ Abierta. Si quieres ver las otras propuestas, pulsa «Ver las otras propuestas» (abajo a la izquierda)."); };
     });
     caja.querySelector("#iaVolver").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); m.remove(); };
   }
