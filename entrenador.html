@@ -1470,7 +1470,13 @@ const clasifG = (g) => /^(masc|fem|mixt)/i.test(g) ? "s" : /(premini|mini|infant
 const atribCarp = (tipo, ruta) => { const m = carpMeta()[tipo + "|" + ruta] || {}, o = { l: m.l || "", s: m.s || "", a: m.a || "" }; (m.g || []).forEach(g => { const k = clasifG(g); if (!o[k]) o[k] = g; }); return o; };
 const kindCarp = (tipo, ruta) => { const m = carpMeta()[tipo + "|" + ruta] || {}; return m.k || ((m.e && m.e !== "-") || m.u || escudoCarp(tipo, ruta, true) ? "e" : "t"); };
 const iconoCarp = (tipo, c, t) => { const u = escudoCarp(tipo, c.ruta); return u ? `<img src="${esc(u)}" alt="" style="height:${t}px;width:${t}px;object-fit:contain;display:block" referrerpolicy="no-referrer">` : SVG_CARPETA(t).replace("#e0602a", colorCarp(tipo, c.ruta)); };
-const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
+const extrasEquipo = (tipo, ruta) => {
+  if (tipo !== "jugadas") return [];
+  const mc = carpMeta()[tipo + "|" + ruta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(ruta)); if (!nm) return [];
+  const igual = (q) => !!q && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
+  return (D.jugadas || []).filter(x => !ajena(x) && !(x.carpeta && enRama(x.carpeta, ruta)) && igual(calNorm((x.data && x.data.equipo) || "")));
+};
+const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).concat(extrasEquipo(tipo, ruta)).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
 let INS_N = 0;
 const insigniaSvg = (nombre, col, forma, urlEsc) => {
   const k = "ins" + (++INS_N), nm = (n => n.length > 26 ? n.slice(0, 25) + "…" : n)(String(nombre || "").toUpperCase()), fs = Math.max(11, Math.min(19, 128 / Math.max(3, nm.length * 0.46)));
@@ -1543,11 +1549,12 @@ function pintarCarpetas(v, tipo) {
   const plano = hayFiltro();
   let items = ordenarLista(filtrar(tipo, plano), "actualizada", "nombre");
   if (tipo === "jugadas" && carpeta && !plano) {
-    const mc = carpMeta()[tipo + "|" + carpeta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(carpeta));
-    const igual = (q) => !!q && !!nm && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
-    if (nm) { const ya = new Set(items.map(x => x.id)); const extra = filtrar(tipo, true).filter(x => !ya.has(x.id) && !ajena(x) && !(x.carpeta && enRama(x.carpeta, carpeta)) && igual(calNorm((x.data && x.data.equipo) || ""))); if (extra.length) items = ordenarLista(items.concat(extra), "actualizada", "nombre"); }
+    const ya = new Set(items.map(x => x.id)), q = busqueda.toLowerCase(), ids = new Set(filtrar(tipo, true).map(x => x.id));
+    const extra = extrasEquipo(tipo, carpeta).filter(x => !ya.has(x.id) && ids.has(x.id));
+    if (extra.length) items = ordenarLista(items.concat(extra), "actualizada", "nombre");
   }
   const carsTodas = plano ? [] : ordenarLista(carpetasDe(tipo), "ult", "nombre");
+  carsTodas.forEach(c => { const ex = extrasEquipo(tipo, c.ruta); if (ex.length) { c.n = (c.n || 0) + ex.length; if (!c.ult || String(ex[0].actualizada || "") > String(c.ult)) c.ult = ex.map(x => x.actualizada).sort().pop() || c.ult; } });
   const partir = !plano && carsTodas.some(c => kindCarp(tipo, c.ruta) === "e") && carsTodas.some(c => kindCarp(tipo, c.ruta) === "t");
   const carsBase = !partir ? carsTodas : [...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "e").sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), ...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "t")].filter(c => KIND_VER === "todo" || kindCarp(tipo, c.ruta) === KIND_VER);
   const atr = (c) => atribCarp(tipo, c.ruta);
