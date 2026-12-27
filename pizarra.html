@@ -3791,7 +3791,7 @@ if (PARTIDO) { iniciarPartido(); } else if (VISOR) {
         mostrarVista("ed"); irPestana("Draw");
       } else {
         jugada = jugadaNueva("cinco"); jugada.carpeta = CARPETA_ED; cargarCampos(); marcaGuardado();
-        mostrarVista("ed"); irPestana("Draw"); $("btnNuevaBib").click();
+        mostrarVista("ed"); irPestana("Draw"); if (!/[?&]ia=1/.test(location.search)) $("btnNuevaBib").click(); /* con «Crear con IA» no se pregunta la plantilla */
       }
     });
   } else iniciarNube().then(recargarBib).then(() => {
