@@ -261,7 +261,7 @@
     var nube_ = typeof modoNube !== "undefined" && modoNube;
     if (nube_) { try { var r = await nube.from("archivos").select("nombre").eq("id", FILA_VID).limit(1); if (r.data && r.data[0]) lista = (JSON.parse(r.data[0].nombre) || {}).l || lista; } catch (z) { /* nada */ } }
     if (lista.some(function (y) { return y.url === x.url; })) return "ya";
-    lista.unshift({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: x.url, titulo: x.titulo || x.url, fuente: x.fuente || "", porque: x.porque || "", jugada: String(jugada || "").slice(0, 80), fecha: new Date().toISOString().slice(0, 10) });
+    lista.unshift({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: x.url, titulo: x.titulo || x.url, fuente: x.fuente || "", porque: x.porque || "", jugada: String(jugada || "").split(/\.\s|\s[—–-]\s|:\s|\sObjetivo/i)[0].trim().slice(0, 48), fecha: new Date().toISOString().slice(0, 10) });
     if (lista.length > 500) lista.length = 500;
     try { localStorage.setItem(CLAVE_VID, JSON.stringify(lista)); } catch (z) { /* nada */ }
     if (!nube_) return "local";

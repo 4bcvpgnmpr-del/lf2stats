@@ -3933,7 +3933,7 @@ async function setCarpArch(ids, n) {
 function derivarArch() { const m = mapaCarpArch(); ACARP.forEach(t => { D[t] = D.archivos.filter(a => a.tipo === t).map(a => ({ id: a.id, nombre: a.nombre, carpeta: m[a.id] || "", actualizada: a.creada || "" })); }); }
 /* ---- vídeos con datos (equipo, jugadora, categoría) ---- */
 const META_V = "_meta_videos";
-const metaVideos = () => { const r = D.archivos.find(a => a.id === META_V); try { return JSON.parse((r && r.nombre) || "{}") || {}; } catch (e) { return {}; } };
+const metaVideos = () => { const r = D.archivos.find(a => a.id === META_V); try { const o = JSON.parse((r && r.nombre) || "{}") || {}, vivos = new Set(D.archivos.filter(a => a.tipo === "video").map(a => a.id)); Object.keys(o).forEach(k => { if (!vivos.has(k)) delete o[k]; }); return o; } catch (e) { return {}; } }; /* solo cuentan los vídeos que siguen existiendo: así no quedan filtros de equipos o jugadoras de vídeos ya borrados */
 async function guardarMetaVideo(id, m) {
   const todo = metaVideos(), vivos = new Set(D.archivos.map(a => a.id));
   if (m) todo[id] = m; else delete todo[id];
@@ -4009,6 +4009,7 @@ function listaReproduccion(vs) {
 let VJ_ABIERTOS = new Set(), VJ_Q = "";
 async function vjBloque() {
   const cont = $("vjBloque"); if (!cont) return;
+  const limpiaJ = (t) => { let x = String(t || "").split(/\.\s|\s[—–-]\s|:\s|\sObjetivo/i)[0].replace(/\s+/g, " ").trim(); if (x.length > 48) x = x.slice(0, 46).trim() + "…"; return x ? x.charAt(0).toUpperCase() + x.slice(1) : "Sin nombre"; };
   const nn = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
   const leer = () => { const r0 = D.archivos.find(a => a.id === "_videos_jugadas"); let lv = []; try { lv = (JSON.parse((r0 && r0.nombre) || "{}") || {}).l || []; } catch (e) { lv = []; }
     try { (JSON.parse(localStorage.getItem("sf_videos_jugadas") || "[]") || []).forEach(v => { if (v && v.url && !lv.some(y => y.url === v.url)) lv.push(v); }); } catch (e) { /* nada */ } return lv; };
@@ -4017,7 +4018,7 @@ async function vjBloque() {
     const lv = leer(); if (!$("vjBloque")) return;
     if (!lv.length) { cont.innerHTML = ""; return; }
     const q = nn(VJ_Q), hit = lv.filter(v => !q || nn((v.titulo || "") + " " + (v.jugada || "") + " " + (v.fuente || "")).includes(q));
-    const g = {}; hit.forEach(v => { const k = (v.jugada || "").trim() || "Sin nombre"; (g[k] = g[k] || []).push(v); });
+    const g = {}; hit.forEach(v => { const k = limpiaJ(v.jugada); (g[k] = g[k] || []).push(v); });
     const claves = Object.keys(g).sort((a, b) => nn(a).localeCompare(nn(b)));
     cont.innerHTML = `<div style="border:1px solid #d5dbe2;border-radius:12px;padding:12px;margin:0 0 14px;background:#fff"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">▶ Vídeos de jugadas</b><span style="color:#6b7683;font-size:12.5px">${lv.length} guardados · ordenados por jugada</span><input id="vjQ" type="search" placeholder="Buscar jugada: flex, BLOB…" value="${esc(VJ_Q)}" style="margin-left:auto;padding:7px 10px;border:1px solid #cfd6de;border-radius:8px;min-width:200px"></div>${claves.map(k => `<details data-vk="${esc(k)}" ${VJ_ABIERTOS.has(k) || q ? "open" : ""} style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">📁 ${esc(k)} <span style="font-weight:400;color:#6b7683">(${g[k].length})</span></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:8px">${g[k].map(v => { const id = yt(v.url); return `<div style="border:1px solid #d5dbe2;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:5px">${id ? `<div data-yt="${id}" style="position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/${id}/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer"><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;text-shadow:0 2px 8px #000">▶</span></div>` : ""}<b style="font-size:13px">${esc(v.titulo)}</b><div style="font-size:12px;color:#6b7683">${esc(v.fuente || "")}</div><div style="display:flex;gap:10px;align-items:center">${/^https:\/\//.test(v.url || "") ? `<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" style="color:#d4541a;font-weight:700;font-size:12.5px">Abrir ↗</a>` : ""}<button data-qv="${esc(v.id)}" style="margin-left:auto;font-size:12px">Quitar</button></div></div>`; }).join("")}</div></details>`).join("") || '<p style="color:#6b7683">Ninguno coincide.</p>'}</div>`;
     const bq = $("vjQ"); if (bq) bq.oninput = () => { VJ_Q = bq.value; pinta(); const n = $("vjQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
