@@ -220,9 +220,12 @@
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
     return d.texto || "";
   }
+  var CLAVE_VOT = "sf_videos_votos";
+  function votos() { try { var v = JSON.parse(localStorage.getItem(CLAVE_VOT) || "{}") || {}; return { buenos: v.buenos || [], malos: v.malos || [] }; } catch (x) { return { buenos: [], malos: [] }; } }
+  function votar(x, bueno) { var v = votos(); if (bueno) { if (x.fuente && v.buenos.indexOf(x.fuente) < 0) v.buenos.unshift(x.fuente); v.buenos = v.buenos.slice(0, 12); } else { if (v.malos.indexOf(x.url) < 0) v.malos.unshift(x.url); v.malos = v.malos.slice(0, 200); } try { localStorage.setItem(CLAVE_VOT, JSON.stringify(v)); } catch (z) { /* nada */ } }
   async function buscarVideos(consulta) {
     var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
-    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/videos", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ consulta: consulta }) });
+    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/videos", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ consulta: consulta, malos: votos().malos, buenos: votos().buenos }) });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
     return d.resultados || [];
@@ -279,8 +282,10 @@
       d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
       d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span></div>" : "") +
         "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") + (x.explicacion ? "<details style='font-size:12.5px;opacity:.85'><summary>Cómo se juega según esta página</summary>" + e(x.explicacion) + "</details>" : "") +
-        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='gris' data-g>⭐ Guardar en Centro de vídeo</button></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
+        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='gris' data-g>⭐ Guardar en Centro de vídeo</button><button class='gris' data-ok title='Me sirve: buscaré más de este canal'>👍 Me sirve</button><button class='gris' data-no title='No sirve: no te lo volveré a enseñar'>👎 No sirve</button></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
       box.appendChild(d);
+      d.querySelector("[data-ok]").onclick = function (ev) { votar(x, true); ev.target.textContent = "✓ Anotado"; ev.target.disabled = true; };
+      d.querySelector("[data-no]").onclick = function () { votar(x, false); d.style.display = "none"; };
       var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : "✓ Guardado"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
       var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
     });
