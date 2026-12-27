@@ -1544,10 +1544,7 @@ function pintarCarpetas(v, tipo) {
   const gUsadas = plano ? [] : [...new Set(carsTodas.flatMap(gDe))].sort((a, b) => a.localeCompare(b, "es"));
   const grupoAct = gUsadas.includes(GRUPO_VER) ? GRUPO_VER : "";
   const cars = grupoAct ? carsBase.filter(c => gDe(c).includes(grupoAct)) : carsBase;
-  if (grupoAct) {
-    const eqs = new Set(carsTodas.filter(c => gDe(c).includes(grupoAct)).map(c => calNorm(c.nombre)));
-    if (tipo === "jugadas" && !carpeta) items = ordenarLista(D.jugadas.filter(x => !ajena(x) && eqs.has(calNorm((x.data && x.data.equipo) || ""))), "actualizada", "nombre");
-  }
+  if (grupoAct || (partir && KIND_VER !== "todo")) items = [];
   const cabK = (c, i) => partir && (i === 0 || kindCarp(tipo, c.ruta) !== kindCarp(tipo, cars[i - 1].ruta)) ? `<div class="sepk">${kindCarp(tipo, c.ruta) === "e" ? "🛡 Equipos" : "📁 Temas"}</div>` : "";
   const extra = { jugadas: ["Categoría", "Equipo", "Temporada", "Fases", "Vídeo"], ejercicios: ["Categoría", "Duración"], planes: ["Fecha", "Duración", "Ejercicios"] }[tipo];
   const clase = { jugadas: "c-jug", ejercicios: "c-eje", planes: "c-pla" }[tipo];
