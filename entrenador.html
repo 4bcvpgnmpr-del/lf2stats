@@ -1421,7 +1421,7 @@ function filtrar(tipo, plano) {
     && (!fx.equipo || String((x.data && x.data.equipo) || "").trim().toLowerCase() === String(fx.equipo).trim().toLowerCase()) && (!fx.temp || (x.data && x.data.temporada) === fx.temp)
     && (!fx.dur || (fx.dur === "c" ? mins(x) > 0 && mins(x) < 10 : fx.dur === "m" ? mins(x) >= 10 && mins(x) <= 20 : mins(x) > 20)));
 }
-const hayFiltro = () => !!(busqueda || filtroTags.length || filtroTipo || Object.keys(fx).some(k => fx[k] && !(k === "temp" && carpeta)));
+const hayFiltro = () => !!(busqueda || filtroTags.length || filtroTipo || Object.keys(fx).some(k => fx[k] && k !== "temp"));
 function ordenarLista(arr, campoFecha, campoNombre) {
   const f = {
     recientes: (a, b) => String(b[campoFecha] || "").localeCompare(String(a[campoFecha] || "")),
@@ -1476,7 +1476,7 @@ const extrasEquipo = (tipo, ruta) => {
   const igual = (q) => !!q && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
   return (D.jugadas || []).filter(x => !ajena(x) && !(x.carpeta && enRama(x.carpeta, ruta)) && igual(calNorm((x.data && x.data.equipo) || "")));
 };
-const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).concat(extrasEquipo(tipo, ruta)).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
+const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).concat(extrasEquipo(tipo, ruta)).filter(x => !fx.temp || (x.data && x.data.temporada) === fx.temp).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
 let INS_N = 0;
 const insigniaSvg = (nombre, col, forma, urlEsc) => {
   const k = "ins" + (++INS_N), nm = (n => n.length > 26 ? n.slice(0, 25) + "…" : n)(String(nombre || "").toUpperCase()), fs = Math.max(11, Math.min(19, 128 / Math.max(3, nm.length * 0.46)));
@@ -1555,8 +1555,9 @@ function pintarCarpetas(v, tipo) {
     const extra = extrasEquipo(tipo, carpeta).filter(x => !ya.has(x.id) && ids.has(x.id));
     if (extra.length) items = ordenarLista(items.concat(extra), "actualizada", "nombre");
   }
-  const carsTodas = plano || deep ? [] : ordenarLista(carpetasDe(tipo), "ult", "nombre");
+  let carsTodas = plano || deep ? [] : ordenarLista(carpetasDe(tipo), "ult", "nombre");
   carsTodas.forEach(c => { const ex = extrasEquipo(tipo, c.ruta); if (ex.length) { c.n = (c.n || 0) + ex.length; if (!c.ult || String(ex[0].actualizada || "") > String(c.ult)) c.ult = ex.map(x => x.actualizada).sort().pop() || c.ult; } });
+  if (fx.temp && !carpeta && !plano) { carsTodas.forEach(c => { c.n = elemsCarp(tipo, c.ruta).length; }); carsTodas = carsTodas.filter(c => c.n > 0); }
   const partir = !plano && carsTodas.some(c => kindCarp(tipo, c.ruta) === "e") && carsTodas.some(c => kindCarp(tipo, c.ruta) === "t");
   const carsBase = !partir ? carsTodas : [...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "e").sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), ...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "t")].filter(c => KIND_VER === "todo" || kindCarp(tipo, c.ruta) === KIND_VER);
   const atr = (c) => atribCarp(tipo, c.ruta);
@@ -1580,13 +1581,13 @@ function pintarCarpetas(v, tipo) {
   let h = `<div class="cab"><h2>${SECCIONES[tipo]}</h2>${PLAN_LIM && PLAN_LIM[tipo] != null ? `<span class="peq" style="background:#fff4e6;color:#c2570c;border-radius:999px;padding:4px 10px;font-weight:800;">Muestra: ${D[tipo].length}/${PLAN_LIM[tipo]}</span>` : ""}${carpeta ? `<span class="miga"><a data-a="raiz">${SECCIONES[tipo]}</a>${carpeta.split("/").map((s, i, a) => ` › ${i === a.length - 1 ? SVG_CARPETA(16) + " " + esc(s) : `<a data-r="${esc(a.slice(0, i + 1).join("/"))}">${esc(s)}</a>`}`).join("")}</span>` : ""}<span class="esp"></span>${tipo === "jugadas" ? '<button class="gris" id="bPartido" title="Pizarra en vivo para el banquillo">🏟 Modo partido</button>' : ""}${(tipo === "jugadas" || tipo === "ejercicios") && puedeEscribir && (() => { try { return localStorage.getItem("sf_ia_ok") === "1"; } catch (e) { return false; } })() ? '<button class="naranja" id="bIA" title="La IA te propone jugadas">✨ Crear con IA</button>' : ""}${puedeEscribir ? `<span class="split"><button class="naranja" id="bNuevo">＋ ${nuevoTxt}</button><button class="naranja" id="bMas" title="Más opciones">▾</button></span>` : ""}</div>
     <div class="barra"><input type="search" id="bq" placeholder="Buscar…" value="${esc(busqueda)}">${tipo === "jugadas" ? (() => { const mp = new Map(); try { eqAsegurar(); (EQ.equipos || []).forEach(t => t.nombre && mp.set(String(t.nombre).trim().toLowerCase(), t.nombre)); } catch (e) { /* sin equipos */ } D.jugadas.forEach(x => { const q = x.data && x.data.equipo; if (q) mp.set(String(q).trim().toLowerCase(), mp.get(String(q).trim().toLowerCase()) || q); }); const eqs = [...mp.values()].sort((a, b) => a.localeCompare(b, "es")); return eqs.length ? `<select id="bEq" title="Ver solo las jugadas de un equipo" style="width:auto;max-width:200px;flex:none;"><option value="">👥 Todos los equipos</option>${eqs.map(t => `<option value="${esc(t)}" ${fx.equipo && String(fx.equipo).trim().toLowerCase() === String(t).trim().toLowerCase() ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : ""; })() : ""}${tipo === "jugadas" ? (() => { const ts = [...new Set((carpeta ? D.jugadas.filter(x => x.carpeta && enRama(x.carpeta, carpeta)).concat(extrasEquipo("jugadas", carpeta)) : D.jugadas).map(x => String((x.data && x.data.temporada) || "").trim()).filter(Boolean))].sort((a, b) => b.localeCompare(a, "es")); return ts.length ? `<select id="bTe" title="Ver solo las jugadas de una temporada" style="width:auto;max-width:170px;flex:none;"><option value="">📅 Todas las temporadas</option>${ts.map(t => `<option value="${esc(t)}" ${fx.temp === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>` : ""; })() : ""}<span class="esp"></span>
       ${tipo === "planes" ? '<button class="gris" id="bTemp" title="Entrenamiento 1, 2, 3… de la temporada">🗓 Sesiones</button><button class="gris" id="bCarga" title="Cuánto trabajas de ataque, defensa…">📊 Control de carga</button>' : ""}
-      <button class="gris" id="bIr" title="Ir a una carpeta">📂 Carpetas</button>
       <button class="gris" id="bFiltro">☰ Filtro${nFiltros ? ` <span class="bola">${nFiltros}</span>` : ""}</button>
       <button class="gris" id="bOrden" title="Ordenar">⇅ ${ORDENES[ordenar]}</button>
       <span class="vistas">${tipo !== "planes" ? `<button class="gris ${PORTADA === "nombre" ? "on" : ""}" id="vPor" title="Tarjetas con el nombre grande o con el dibujo de la pista">Aa</button>` : ""}<button class="gris ${vistaLista ? "" : "on"}" id="vRej" title="Rejilla">▦</button><button class="gris ${vistaLista ? "on" : ""}" id="vLis" title="Lista">☰</button></span></div>`;
   h += rapidosHtml(tipo);
   if (opciones.l.length || opciones.s.length || opciones.a.length) h += `<div class="rapidos"><span class="peq" style="align-self:center">Equipos:</span>${[["l", "Liga", "todas"], ["s", "Sexo", "todos"], ["a", "Categoría", "todas"]].filter(([k]) => opciones[k].length).map(([k, t, tt]) => `<select class="selg" data-gf="${k}"><option value="">${t}: ${tt}</option>${opciones[k].map(o => `<option ${filtG[k] === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`).join("")}${grupoAct ? '<a class="vg2" data-gf0="1">× Quitar</a>' : ""}</div>`;
   if (partir) h += `<div class="rapidos"><span class="peq" style="align-self:center">Ver:</span>${[["todo", "Todo"], ["e", "🛡 Equipos"], ["t", "📁 Temas"]].map(([k, t]) => `<a class="${KIND_VER === k ? "on" : ""}" data-kv="${k}">${t}</a>`).join("")}</div>`;
+  if (!hayFiltro() && fx.temp) h += `<div class="activos"><span class="tag act" data-q="x" data-k="temp">${esc(etiquetaFx("temp", fx.temp))} ×</span> <span class="peq">solo carpetas y jugadas de esa temporada</span></div>`;
   if (hayFiltro()) h += `<div class="activos">${busqueda ? `<span class="tag act" data-q="b">“${esc(busqueda)}” ×</span>` : ""}${filtroTipo ? `<span class="tag act" data-q="t">${esc(filtroTipo)} ×</span>` : ""}${Object.keys(fx).filter(k => fx[k]).map(k => `<span class="tag act" data-q="x" data-k="${k}">${esc(etiquetaFx(k, fx[k]))} ×</span>`).join("")}${filtroTags.map(t => `<span class="tag act" data-q="g" data-t="${esc(t)}" style="${estiloTag(t)}">🏷 ${esc(t)} ×</span>`).join("")}<a class="limpiar" id="limpiaF">Quitar filtros</a><span class="peq"> · buscando en todas las carpetas</span></div>`;
   if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sTag">🏷 Etiquetar</button><button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
   const chk = (id) => puedeEscribir ? `<span class="ck"><input type="checkbox" class="selc" data-s="${esc(id)}" ${seleccion.has(id) ? "checked" : ""}></span>` : "<span></span>";
@@ -1613,7 +1614,6 @@ function pintarCarpetas(v, tipo) {
   $("bFiltro").onclick = () => abrirFiltro(v, tipo);
   if ($("bCarga")) $("bCarga").onclick = () => controlCarga();
   if ($("bTemp")) $("bTemp").onclick = () => sesionesTemporada();
-  $("bIr").onclick = (e) => { const rs = rutasCarpetas(tipo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); abrirMenu(e, [[(carpeta === "" ? "✓ " : "") + "📂 Todo (raíz)", () => { carpeta = ""; seleccion.clear(); pintar(); }]].concat(rs.map(c => [(carpeta === c.nombre ? "✓ " : "") + "　".repeat(c.nombre.split("/").length - 1) + "📁 " + ultimo(c.nombre) + " (" + c.n + ")", () => { carpeta = c.nombre; seleccion.clear(); pintar(); }]))); };
   v.querySelectorAll("[data-gf]").forEach(sel => sel.onchange = () => { FILT_G[sel.dataset.gf] = sel.value; try { localStorage.setItem("ent_filg", JSON.stringify(FILT_G)); } catch (e) { /* nada */ } redib(); });
   v.querySelectorAll("[data-gf0]").forEach(a => a.onclick = () => { FILT_G = {}; try { localStorage.setItem("ent_filg", "{}"); } catch (e) { /* nada */ } redib(); });
   v.querySelectorAll("[data-kv]").forEach(a => a.onclick = () => { KIND_VER = a.dataset.kv; try { localStorage.setItem("ent_kind", KIND_VER); } catch (e) { /* nada */ } redib(); });
