@@ -240,7 +240,11 @@
     lista.unshift({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), url: x.url, titulo: x.titulo || x.url, fuente: x.fuente || "", porque: x.porque || "", jugada: String(jugada || "").slice(0, 80), fecha: new Date().toISOString().slice(0, 10) });
     if (lista.length > 500) lista.length = 500;
     try { localStorage.setItem(CLAVE_VID, JSON.stringify(lista)); } catch (z) { /* nada */ }
-    if (nube_) { var w = await nube.from("archivos").upsert({ id: FILA_VID, nombre: JSON.stringify({ l: lista }), tipo: "ajustes", ruta: "", mime: "", tamano: 0 }); if (w && w.error) throw new Error("No se pudo guardar en tu cuenta"); }
+    if (!nube_) return "local";
+    var w = await nube.from("archivos").upsert({ id: FILA_VID, nombre: JSON.stringify({ l: lista }), tipo: "ajustes", ruta: "", mime: "", tamano: 0 });
+    if (w && w.error) throw new Error(w.error.message || "no se pudo guardar en tu cuenta");
+    var c = await nube.from("archivos").select("nombre").eq("id", FILA_VID).limit(1);
+    if (!c.data || !c.data[0] || c.data[0].nombre.indexOf(x.url) < 0) throw new Error("la nube no lo ha guardado (revisa permisos)");
     return "ok";
   }
   function idYT(u) { var y = /(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/.exec(String(u || "")); return y ? y[1] : ""; }
@@ -289,7 +293,7 @@
       box.appendChild(d);
       d.querySelector("[data-ok]").onclick = function (ev) { votar(x, true); ev.target.textContent = "✓ Anotado"; ev.target.disabled = true; };
       d.querySelector("[data-no]").onclick = function () { votar(x, false); d.style.display = "none"; };
-      var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : "✓ Guardado"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
+      var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : r === "local" ? "⚠ Guardado solo en este navegador (no estás con tu cuenta)" : "✓ Guardado en tu cuenta"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
       var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
     });
   }
@@ -365,7 +369,7 @@
     lista.forEach(function (j, i) {
       var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
       var mini = ""; try { mini = svgPaso(normalizar(JSON.parse(JSON.stringify(j))), 0, {}); } catch (x) { mini = ""; }
-      d.innerHTML = "<b>" + e(String.fromCharCode(65 + i)) + " · " + e(j.nombre) + "</b><div class='pv' style='background:#d9b98a;border-radius:8px;overflow:hidden;line-height:0'>" + mini + "</div><div style='font-size:13px;opacity:.85'>" + e(j.notas) + "</div><div style='font-size:12px;opacity:.6'>" + j.pasos.length + " pasos</div><div class='fi' style='margin:0'><button class='gris' data-v>▶ Ver animada</button><button class='gris' data-w>🎥 Vídeos</button><button class='naranja' data-u>Usar esta</button></div>";
+      d.innerHTML = "<b>" + e(String.fromCharCode(65 + i)) + " · " + e(j.nombre) + "</b><div class='pv' style='background:#d9b98a;border-radius:8px;overflow:hidden;line-height:0'>" + mini + "</div><div style='font-size:13px;opacity:.85'>" + e(j.notas) + "</div><div style='font-size:12px;opacity:.6'>" + j.pasos.length + " pasos</div><div class='fi' style='margin:0'><button class='gris' data-v>▶ Ver animada</button><button class='gris' data-w>🎥 Vídeos</button><button class='gris' data-s>💾 Guardar</button><button class='naranja' data-u>Usar esta</button></div>";
       cont.appendChild(d);
       var pv = d.querySelector(".pv"), sp = null;
       d.querySelector("[data-v]").onclick = function () {
@@ -373,6 +377,15 @@
         try { var jj = normalizar(JSON.parse(JSON.stringify(j))); fijarCampo(jj); sp = animarJugada(jj, pv, 1300, { alAcabar: function () { try { pv.innerHTML = svgPaso(jj, 0, {}); } catch (x) { /* nada */ } } }); paradas.push(sp); } catch (x) { aviso2("No se pudo animar"); }
       };
       d.querySelector("[data-w]").onclick = function () { verVideos(j.nombre + " baloncesto jugada " + j.tipo, j.nombre + ". " + String(j.notas || "").slice(0, 300)); };
+      d.querySelector("[data-s]").onclick = async function () {
+        var bt = this; bt.disabled = true; bt.textContent = "Guardando…";
+        try {
+          var jj = JSON.parse(JSON.stringify(j)); if (typeof EDITOR !== "undefined" && EDITOR && typeof CARPETA_ED !== "undefined") jj.carpeta = CARPETA_ED;
+          var ok = await guardarJugada(jj);
+          if (ok) { bt.textContent = "✓ Guardada en tus jugadas"; try { if (typeof EDITOR !== "undefined" && EDITOR) parent.postMessage({ scoutflowEntrenador: "guardado", id: jj.id }, "*"); else if (typeof recargarBib === "function") await recargarBib(); } catch (x) { /* nada */ } }
+          else { bt.disabled = false; bt.textContent = "💾 Guardar"; }
+        } catch (x) { bt.disabled = false; bt.textContent = "No se guardó: " + (x && x.message || x); }
+      };
       d.querySelector("[data-u]").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); cargarEnPizarra(j); m.remove(); boton_volver(); aviso2("✓ Abierta. Si quieres ver las otras propuestas, pulsa «Ver las otras propuestas» (abajo a la izquierda)."); };
     });
     caja.querySelector("#iaVolver").onclick = function () { paradas.forEach(function (f) { try { f(); } catch (x) { /* nada */ } }); m.remove(); };
