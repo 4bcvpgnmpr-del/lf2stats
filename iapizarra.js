@@ -239,7 +239,7 @@
   function votar(x, bueno) { var v = votos(); if (bueno) { if (x.fuente && v.buenos.indexOf(x.fuente) < 0) v.buenos.unshift(x.fuente); v.buenos = v.buenos.slice(0, 12); } else { if (v.malos.indexOf(x.url) < 0) v.malos.unshift(x.url); v.malos = v.malos.slice(0, 200); } try { localStorage.setItem(CLAVE_VOT, JSON.stringify(v)); } catch (z) { /* nada */ } }
   /* memoria de búsquedas: la misma búsqueda no se vuelve a pagar durante 30 días */
   function cacheVid(c, v) {
-    var k = "sf_vid_cache", o = {}; try { o = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (z) { o = {}; }
+    var k = "sf_vid_cache2", o = {}; try { o = JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (z) { o = {}; }
     var id = String(c).toLowerCase().trim();
     if (v === undefined) { var h = o[id]; return h && Date.now() - h.t < 30 * 864e5 ? h.v : null; }
     o[id] = { t: Date.now(), v: v }; var ks = Object.keys(o); if (ks.length > 60) { ks.sort(function (x, y) { return o[x].t - o[y].t; }).slice(0, ks.length - 60).forEach(function (q) { delete o[q]; }); }
@@ -251,8 +251,8 @@
     var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/videos", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ consulta: consulta, malos: votos().malos, buenos: votos().buenos }) });
     var d = await r.json().catch(function () { return {}; });
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
-    var res = d.resultados || []; if (res.length) cacheVid(consulta, res);
-    return res;
+    var res = d.resultados || []; if (res.some(function (x) { return idYT(x.url); })) cacheVid(consulta, res.filter(function (x) { return idYT(x.url); }));
+    var conV = res.filter(function (x) { return idYT(x.url); }); return conV.length ? conV : res;
   }
   var FILA_VID = "_videos_jugadas", CLAVE_VID = "sf_videos_jugadas";
   async function guardarVideo(x, jugada) {
