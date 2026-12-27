@@ -286,6 +286,7 @@
   .tj .vista.cnom{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:12px;box-sizing:border-box;color:#fff;text-align:center;} .cnom img{height:46px;width:46px;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));} .cnom b{font-family:"Bebas Neue","Anton",Impact,"Arial Black",sans-serif;font-weight:400;font-size:34px;line-height:1;letter-spacing:1.5px;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.35);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;}
   .tj .vista.cins{display:block;background:radial-gradient(circle at 50% 40%,#fff,#e9ecf1);padding:4px;box-sizing:border-box;} .cins svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 4px rgba(0,0,0,.18));}
   .sepk{grid-column:1/-1;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#6b7683;margin:10px 2px 2px;} .tabla .sepk{padding:8px 12px 2px;margin:0;}
+  .cgr{position:absolute;right:8px;top:8px;background:rgba(27,36,48,.85);color:#fff;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .gchip{cursor:pointer;border:1.5px solid #cfd6de;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:700;color:#4a5560;background:#fff;} .gchip.on{background:#1b2430;border-color:#1b2430;color:#fff;}
   .cvac{height:100%;display:flex;align-items:center;justify-content:center;color:#9aa5b1;font-size:13px;font-weight:700;} .cbadge{position:absolute;left:8px;bottom:8px;background:#fff;border-radius:10px;padding:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);display:flex;line-height:0;}
   .tj{transition:transform .15s,box-shadow .15s;} .tj:hover{transform:translateY(-2px);}
   .tj .vista.portada{flex-direction:column;gap:6px;color:#fff;text-align:center;padding:12px;box-sizing:border-box;} .tj .vista.portada b{font-size:18px;line-height:1.15;font-weight:800;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;} .tj .vista.portada small{font-size:12px;opacity:.85;}
@@ -1442,6 +1443,7 @@ function rapidosHtml(tipo) {
 }
 /* ===== aspecto de las carpetas: color, escudo del equipo, vista previa y portada con nombre ===== */
 const COLORES_CARP = ["#e0602a", "#378ADD", "#1D9E75", "#7F77DD", "#D4537E", "#BA7517", "#639922", "#5E5E5E"];
+let GRUPO_VER = (() => { try { return localStorage.getItem("ent_grupo") || ""; } catch (e) { return ""; } })();
 let KIND_VER = (() => { try { return localStorage.getItem("ent_kind") || "todo"; } catch (e) { return "todo"; } })();
 let ESC_PEDIDO = false, PORTADA = (() => { try { return localStorage.getItem("ent_portada") || "pista"; } catch (e) { return "pista"; } })();
 const carpMeta = () => { const r = D.archivos.find(a => a.id === "_carp_meta"); try { return JSON.parse((r && r.nombre) || "{}") || {}; } catch (e) { return {}; } };
@@ -1477,11 +1479,12 @@ const insigniaSvg = (nombre, col, forma, urlEsc) => {
 };
 const tarjetaCarp = (tipo, c) => {
   const mm = carpMeta()[tipo + "|" + c.ruta] || {};
+  const pg = !String(c.ruta).includes("/") && (mm.g || []).length ? `<span class="cgr">${mm.g.map(esc).join(" · ")}</span>` : "";
   const pe = mm.p || (PORTADA === "nombre" ? "e" : "");
-  if (pe === "e" || pe === "r") return `<div class="vista cvv cins">${insigniaSvg(ultimo(c.nombre || c.ruta), colorCarp(tipo, c.ruta), pe, esc(escudoCarp(tipo, c.ruta)))}</div>`;
-  if (pe === "n") { const col = colorCarp(tipo, c.ruta), u = escudoCarp(tipo, c.ruta); return `<div class="vista cvv cnom" style="background:linear-gradient(135deg,${col},${col}bb)">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(ultimo(c.nombre || c.ruta))}</b></div>`; }
+  if (pe === "e" || pe === "r") return `<div class="vista cvv cins">${insigniaSvg(ultimo(c.nombre || c.ruta), colorCarp(tipo, c.ruta), pe, esc(escudoCarp(tipo, c.ruta)))}${pg}</div>`;
+  if (pe === "n") { const col = colorCarp(tipo, c.ruta), u = escudoCarp(tipo, c.ruta); return `<div class="vista cvv cnom" style="background:linear-gradient(135deg,${col},${col}bb)">${u ? `<img src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : ""}<b>${esc(ultimo(c.nombre || c.ruta))}</b>${pg}</div>`; }
   const pv = tipo === "planes" ? [] : elemsCarp(tipo, c.ruta).slice(0, 3);
-  return `<div class="vista cvv">${pv.length ? `<div class="cpv">${pv.map(x => `<div class="cm" data-mini="${esc(x.id)}">${MINIS[x.id + "|" + x.actualizada] || ICONO[tipo]}</div>`).join("")}</div>` : `<div class="cvac">${c.n ? "" : "Vacía"}</div>`}<span class="cbadge">${iconoCarp(tipo, c, 34)}</span></div>`;
+  return `<div class="vista cvv">${pv.length ? `<div class="cpv">${pv.map(x => `<div class="cm" data-mini="${esc(x.id)}">${MINIS[x.id + "|" + x.actualizada] || ICONO[tipo]}</div>`).join("")}</div>` : `<div class="cvac">${c.n ? "" : "Vacía"}</div>`}<span class="cbadge">${iconoCarp(tipo, c, 34)}</span>${pg}</div>`;
 };
 const portadaHtml = (x, tipo) => {
   const col = colorCarp(tipo, String(x.carpeta || "").split("/")[0] || ""), f = ((x.data && x.data.pasos) || []).length;
@@ -1498,10 +1501,15 @@ function dialogoCarp(tipo, ruta) {
     <div style="display:flex;align-items:center;gap:10px;margin-top:6px"><button type="button" class="gris" id="cpFile">📁 Subir imagen</button><input type="file" id="cpImg" accept="image/*" style="display:none"><span id="cpPrev" style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6b7683">${m0.u ? `<img src="${esc(m0.u)}" alt="" style="height:34px;width:34px;object-fit:contain" referrerpolicy="no-referrer"> escudo actual` : ""}</span></div>
     <p class="peq" style="margin:6px 0 0">Truco: en Google busca "escudo + nombre del equipo", pulsa con el botón derecho en la imagen y elige "Copiar dirección de la imagen". Si el enlace no carga, descarga la imagen y súbela.</p>
     <label style="display:block;margin-top:12px;font-weight:700">Esta carpeta es de…</label><select id="cpKind"><option value="">Automático (con escudo de equipo = Equipo)</option><option value="e" ${m0.k === "e" ? "selected" : ""}>🛡 Un equipo</option><option value="t" ${m0.k === "t" ? "selected" : ""}>📁 Un tema (saques, últimos segundos…)</option></select>
+    <label style="display:block;margin-top:12px;font-weight:700">Etiquetas (liga, país, masculino/femenino…)</label><div id="cpG" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"></div><div style="display:flex;gap:6px"><input id="cpGn" placeholder="Nueva etiqueta (ej. Liga Endesa)"><button type="button" class="gris" id="cpGa">＋</button></div>
     <label style="display:block;margin-top:12px;font-weight:700">Aspecto de la carpeta</label><select id="cpEst"><option value="">Con vista previa de ${tipo === "jugadas" ? "las jugadas" : tipo === "ejercicios" ? "los ejercicios" : "los planes"}</option><option value="e" ${m0.p === "e" ? "selected" : ""}>🛡 Insignia con escudo y nombre</option><option value="r" ${m0.p === "r" ? "selected" : ""}>🏀 Insignia redonda con nombre</option><option value="n" ${m0.p === "n" ? "selected" : ""}>🔠 Cartel solo con el nombre grande</option></select>
     <label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="cpTodas"> Hacer lo mismo en todas las carpetas</label>
     <div class="pie-m"><button class="gris" id="cpNo">Sin escudo</button><button class="gris" id="cpCa">Cancelar</button><button class="naranja" id="cpOk">Guardar</button></div>`);
   m.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { col = b.dataset.c; m.querySelectorAll("[data-c]").forEach(x => { x.style.borderColor = x.dataset.c === col ? "#1b2430" : "transparent"; }); });
+  const gSel = new Set(m0.g || []), gLista = [...new Set(["Mi liga", "Internacional", "Masculino", "Femenino"].concat(Object.values(carpMeta()).flatMap(x => x.g || [])))];
+  const pintG = () => { $("cpG").innerHTML = gLista.map(g => `<a class="gchip ${gSel.has(g) ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</a>`).join(""); $("cpG").querySelectorAll("[data-g]").forEach(a => a.onclick = () => { if (gSel.has(a.dataset.g)) gSel.delete(a.dataset.g); else gSel.add(a.dataset.g); pintG(); }); };
+  pintG();
+  $("cpGa").onclick = () => { const n = $("cpGn").value.trim(); if (!n) return; if (!gLista.includes(n)) gLista.push(n); gSel.add(n); $("cpGn").value = ""; pintG(); };
   $("cpFile").onclick = () => $("cpImg").click();
   $("cpImg").onchange = () => {
     const f = $("cpImg").files[0]; if (!f) return; const rd = new FileReader();
@@ -1516,7 +1524,7 @@ function dialogoCarp(tipo, ruta) {
   const fin = async (sin) => {
     const o = { c: col }, e = $("cpEq").value.trim(), u = subida || $("cpUrl").value.trim();
     if (sin) o.e = "-"; else { if (u && (subida || /^https?:\/\//i.test(u))) o.u = u; if (e) o.e = e; }
-    const est = $("cpEst").value; if (est) o.p = est; if ($("cpKind").value) o.k = $("cpKind").value;
+    const est = $("cpEst").value; if (est) o.p = est; if ($("cpKind").value) o.k = $("cpKind").value; if (gSel.size) o.g = [...gSel];
     const cambios = { [clave]: o };
     if ($("cpTodas").checked) carpetasDe(tipo).forEach(c => { const k = tipo + "|" + c.ruta; if (k !== clave) { const x = Object.assign({}, carpMeta()[k] || {}); if (est) x.p = est; else delete x.p; cambios[k] = x; } });
     cerrarVentana(); if (await guardarCarpMulti(cambios)) pintar();
@@ -1527,10 +1535,18 @@ function dialogoCarp(tipo, ruta) {
 function pintarCarpetas(v, tipo) {
   if (typeof CAL !== "undefined" && !CAL.escudos && !ESC_PEDIDO) { ESC_PEDIDO = true; cargarEscudos().then(() => { if (seccion === tipo && !vistaDetalle) pintar(); }).catch(() => { /* sin escudos */ }); }
   const plano = hayFiltro();
-  const items = ordenarLista(filtrar(tipo, plano), "actualizada", "nombre");
+  let items = ordenarLista(filtrar(tipo, plano), "actualizada", "nombre");
   const carsTodas = plano ? [] : ordenarLista(carpetasDe(tipo), "ult", "nombre");
   const partir = !carpeta && !plano && carsTodas.some(c => kindCarp(tipo, c.ruta) === "e") && carsTodas.some(c => kindCarp(tipo, c.ruta) === "t");
-  const cars = !partir ? carsTodas : [...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "e").sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), ...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "t")].filter(c => KIND_VER === "todo" || kindCarp(tipo, c.ruta) === KIND_VER);
+  const carsBase = !partir ? carsTodas : [...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "e").sort((a, b) => a.nombre.localeCompare(b.nombre, "es")), ...carsTodas.filter(c => kindCarp(tipo, c.ruta) === "t")].filter(c => KIND_VER === "todo" || kindCarp(tipo, c.ruta) === KIND_VER);
+  const gDe = (c) => (carpMeta()[tipo + "|" + c.ruta] || {}).g || [];
+  const gUsadas = carpeta || plano ? [] : [...new Set(carsTodas.flatMap(gDe))].sort((a, b) => a.localeCompare(b, "es"));
+  const grupoAct = gUsadas.includes(GRUPO_VER) ? GRUPO_VER : "";
+  const cars = grupoAct ? carsBase.filter(c => gDe(c).includes(grupoAct)) : carsBase;
+  if (grupoAct) {
+    const eqs = new Set(carsTodas.filter(c => gDe(c).includes(grupoAct)).map(c => calNorm(c.nombre)));
+    if (tipo === "jugadas") items = ordenarLista(D.jugadas.filter(x => !ajena(x) && eqs.has(calNorm((x.data && x.data.equipo) || ""))), "actualizada", "nombre");
+  }
   const cabK = (c, i) => partir && (i === 0 || kindCarp(tipo, c.ruta) !== kindCarp(tipo, cars[i - 1].ruta)) ? `<div class="sepk">${kindCarp(tipo, c.ruta) === "e" ? "🛡 Equipos" : "📁 Temas"}</div>` : "";
   const extra = { jugadas: ["Categoría", "Equipo", "Temporada", "Fases", "Vídeo"], ejercicios: ["Categoría", "Duración"], planes: ["Fecha", "Duración", "Ejercicios"] }[tipo];
   const clase = { jugadas: "c-jug", ejercicios: "c-eje", planes: "c-pla" }[tipo];
@@ -1551,6 +1567,7 @@ function pintarCarpetas(v, tipo) {
       <button class="gris" id="bOrden" title="Ordenar">⇅ ${ORDENES[ordenar]}</button>
       <span class="vistas">${tipo !== "planes" ? `<button class="gris ${PORTADA === "nombre" ? "on" : ""}" id="vPor" title="Tarjetas con el nombre grande o con el dibujo de la pista">Aa</button>` : ""}<button class="gris ${vistaLista ? "" : "on"}" id="vRej" title="Rejilla">▦</button><button class="gris ${vistaLista ? "on" : ""}" id="vLis" title="Lista">☰</button></span></div>`;
   h += rapidosHtml(tipo);
+  if (gUsadas.length) h += `<div class="rapidos"><span class="peq" style="align-self:center">Etiqueta:</span>${gUsadas.map(g => `<a class="${grupoAct === g ? "on" : ""}" data-gv="${esc(g)}">${esc(g)}</a>`).join("")}</div>`;
   if (partir) h += `<div class="rapidos"><span class="peq" style="align-self:center">Ver:</span>${[["todo", "Todo"], ["e", "🛡 Equipos"], ["t", "📁 Temas"]].map(([k, t]) => `<a class="${KIND_VER === k ? "on" : ""}" data-kv="${k}">${t}</a>`).join("")}</div>`;
   if (hayFiltro()) h += `<div class="activos">${busqueda ? `<span class="tag act" data-q="b">“${esc(busqueda)}” ×</span>` : ""}${filtroTipo ? `<span class="tag act" data-q="t">${esc(filtroTipo)} ×</span>` : ""}${Object.keys(fx).filter(k => fx[k]).map(k => `<span class="tag act" data-q="x" data-k="${k}">${esc(etiquetaFx(k, fx[k]))} ×</span>`).join("")}${filtroTags.map(t => `<span class="tag act" data-q="g" data-t="${esc(t)}" style="${estiloTag(t)}">🏷 ${esc(t)} ×</span>`).join("")}<a class="limpiar" id="limpiaF">Quitar filtros</a><span class="peq"> · buscando en todas las carpetas</span></div>`;
   if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sTag">🏷 Etiquetar</button><button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
@@ -1579,6 +1596,7 @@ function pintarCarpetas(v, tipo) {
   if ($("bCarga")) $("bCarga").onclick = () => controlCarga();
   if ($("bTemp")) $("bTemp").onclick = () => sesionesTemporada();
   $("bIr").onclick = (e) => { const rs = rutasCarpetas(tipo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")); abrirMenu(e, [[(carpeta === "" ? "✓ " : "") + "📂 Todo (raíz)", () => { carpeta = ""; seleccion.clear(); pintar(); }]].concat(rs.map(c => [(carpeta === c.nombre ? "✓ " : "") + "　".repeat(c.nombre.split("/").length - 1) + "📁 " + ultimo(c.nombre) + " (" + c.n + ")", () => { carpeta = c.nombre; seleccion.clear(); pintar(); }]))); };
+  v.querySelectorAll("[data-gv]").forEach(a => a.onclick = () => { GRUPO_VER = GRUPO_VER === a.dataset.gv ? "" : a.dataset.gv; try { localStorage.setItem("ent_grupo", GRUPO_VER); } catch (e) { /* nada */ } redib(); });
   v.querySelectorAll("[data-kv]").forEach(a => a.onclick = () => { KIND_VER = a.dataset.kv; try { localStorage.setItem("ent_kind", KIND_VER); } catch (e) { /* nada */ } redib(); });
   v.querySelectorAll("[data-fx]").forEach(a => a.onclick = () => { const k = a.dataset.fx, val = a.dataset.v || true; if (fx[k] && fx[k] === val) delete fx[k]; else fx[k] = val; redib(); });
   v.querySelectorAll("[data-vg]").forEach(a => a.onclick = (e) => { const lst = vistasGuardadas(tipo), i = Number(a.dataset.vg); if (e.target.closest("[data-vx]")) { if (confirm("¿Quitar la vista «" + lst[i].n + "»?")) { lst.splice(i, 1); guardarVistas(tipo, lst); redib(); } return; } const g = lst[i]; busqueda = g.q || ""; filtroTags = (g.t || []).slice(); filtroTipo = g.ti || ""; fx = Object.assign({}, g.fx || {}); if (g.c != null) carpeta = g.c; redib(); });
