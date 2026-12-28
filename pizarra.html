@@ -3807,7 +3807,7 @@ if (PARTIDO) { iniciarPartido(); } else if (VISOR) {
     if (ZOOM_ON) { const ajustar = () => { try { fijarZoom(1, true); } catch (e) { /* sin zoom */ } }; setTimeout(ajustar, 400); setTimeout(ajustar, 1400); window.addEventListener("orientationchange", () => setTimeout(ajustar, 400)); }
     window.addEventListener("beforeunload", (e) => { if (instJugada() !== instGuardada) { e.preventDefault(); e.returnValue = ""; } });
     iniciarNube().then(recargarBib).then(() => {
-      $("listaCarpetas").innerHTML = [...new Set(BIB.map(x => x.carpeta).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
+      $("listaCarpetas").innerHTML = [...new Set(BIB.filter(x => !ME_EMAIL || !PROP[x.id] || PROP[x.id] === ME_EMAIL).map(x => x.carpeta).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join("");
       if (ID_ED) {
         const x = BIB.find(y => y.id === ID_ED);
         if (x) { jugada = normalizar(clonar(x)); paso = 0; hist = []; rehacer = []; cargarCampos(); marcaGuardado(); }
