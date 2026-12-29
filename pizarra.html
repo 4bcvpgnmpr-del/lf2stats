@@ -1565,22 +1565,22 @@ async function exportarDos(jug, url, dur, ang) {
   if (j.escudo && !/^data:/i.test(j.escudo)) { /* el escudo se convierte a imagen incrustada para poder grabarlo; si el servidor no lo permite, el video sale sin escudo */
     j.escudo = await new Promise((ok) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.naturalWidth || 200; c.height = im.naturalHeight || 200; c.getContext("2d").drawImage(im, 0, 0); ok(c.toDataURL("image/png")); } catch (e) { ok(""); } }; im.onerror = () => ok(""); im.src = j.escudo; setTimeout(() => ok(""), 8000); });
   }
-  const W = 960, H = ang ? (Math.round(W * 0.62) & ~1) : (Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1);
+  const W = 1080, H = ang ? (Math.round(W * 0.62) & ~1) : (Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1);
   const vid = document.createElement("video"); vid.crossOrigin = "anonymous"; vid.playsInline = true; vid.preload = "auto"; vid.src = url;
   const caja = document.createElement("div"); caja.style.cssText = "position:fixed;left:-9999px;top:0;width:" + W + "px;height:" + Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) + "px;"; document.body.appendChild(caja);
   const limpiar = () => { try { caja.remove(); } catch (e) { /* nada */ } try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) { /* nada */ } };
   try {
     await new Promise((ok, no) => { vid.onloadedmetadata = ok; vid.onerror = () => no(new Error("No se pudo abrir el video")); setTimeout(() => no(new Error("El video tarda demasiado en cargar")), 20000); });
-    const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, HV = Math.round(W * vh / vw) & ~1, TH = H + HV;
+    const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, HV = Math.round(W * vh / vw) & ~1, TH = 1920, OY = Math.max(0, ((TH - H - HV) >> 1) & ~1);   /* formato vertical 9:16 (1080x1920) como pide Instagram */
     const cv = document.createElement("canvas"); cv.width = W; cv.height = TH; const cx = cv.getContext("2d");
-    const tipos = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], tipo = tipos.find(t => MediaRecorder.isTypeSupported(t));
+    const tipos = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], tipo = tipos.find(t => MediaRecorder.isTypeSupported(t));
     if (!tipo) throw new Error("Este navegador no puede grabar video");
     const flujo = cv.captureStream(30);
     try { const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaElementSource(vid), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => flujo.addTrack(t)); } catch (e) { /* sin sonido */ }
-    const trozos = [], rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 5000000 });
+    const trozos = [], rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 });
     rec.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
     const parado = new Promise((ok) => { rec.onstop = ok; });
-    let imgPlay = null, enVuelo = 0, seq = 0, aceptada = 0; const RW = ang ? 1280 : 960;
+    let imgPlay = null, enVuelo = 0, seq = 0, aceptada = 0; const RW = 1280;
     const cvT = ang ? document.createElement("canvas") : null; if (cvT) { cvT.width = W; cvT.height = H; }   /* la pista inclinada se calcula una vez por imagen nueva, no en cada fotograma del video */
     /* se preparan hasta 2 imagenes de la jugada a la vez (blob en vez de texto gigante) para que el movimiento vaya fluido */
     const pintarPlay = () => {
@@ -1597,8 +1597,8 @@ async function exportarDos(jug, url, dur, ang) {
     await new Promise(r => setTimeout(r, 150));
     let animOk = false;
     const dibujar = () => {
-      cx.fillStyle = "#000"; cx.fillRect(0, 0, W, HV); try { cx.drawImage(vid, 0, 0, W, HV); } catch (e) { /* nada */ }
-      cx.save(); cx.translate(0, HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) cx.drawImage(cvT, 0, 0, W, H); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
+      cx.fillStyle = "#000"; cx.fillRect(0, 0, W, TH); try { cx.drawImage(vid, 0, OY, W, HV); } catch (e) { /* nada */ }
+      cx.save(); cx.translate(0, OY + HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) cx.drawImage(cvT, 0, 0, W, H); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
     };
     dibujar();
     try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
@@ -1621,6 +1621,7 @@ async function exportarDos(jug, url, dur, ang) {
     const href = URL.createObjectURL(blob), nombre = ((jug.nombre || "jugada").replace(/[^\w\- ]+/g, "").trim() || "jugada") + " + video." + ext;
     msg('✅ Listo<video src="' + href + '" controls playsinline style="max-width:min(92vw,480px);max-height:55vh;border-radius:10px;background:#000"></video>'
       + '<a id="exdD" href="' + href + '" download="' + esc(nombre) + '" style="' + BTN + '">⬇ Descargar el video</a>'
+      + (ext === 'mp4' && /mp4a/.test(tipo) ? '' : '<div style="font-size:13px;font-weight:700;color:#ffd27a;max-width:420px">⚠ Tu navegador ha grabado ' + (ext === 'mp4' ? 'el sonido en un formato (Opus) que Instagram a veces rechaza' : 'en formato WebM, que Instagram no acepta') + '. Si Instagram da error, pasa el archivo por un conversor a MP4 o graba desde Chrome actualizado.</div>')
       + '<div style="font-size:13px;font-weight:600;color:#c6d0de;max-width:420px">Se guarda en la carpeta de Descargas de tu aparato (en el iPhone/iPad: te pregunta dónde guardarlo).</div>'
       + '<button id="exdX" style="' + GRIS + '">Cerrar</button>');
     ov.querySelector("#exdX").onclick = () => { ov.remove(); setTimeout(() => URL.revokeObjectURL(href), 60000); };
