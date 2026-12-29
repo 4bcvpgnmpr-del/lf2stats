@@ -2545,13 +2545,22 @@ function pbVistaHtml(p) {
       if (it.t === "txt") { if (E.textos) cuerpo += `<p class="pbv-txt">${esc(it.txt || "").replace(/\n/g, "<br>")}</p>`; return; }
       if (it.t === "salto") { cuerpo += `<div class="pbv-salto"></div>`; return; }
       const x = pbElem(it); if (!x) return; const d = diagDe(x) || { pasos: [] }, k = uid + "_" + (n++), notas = it.t === "e" ? ((x.data && x.data.descripcion) || "") : (d.notas || (x.data && x.data.notas) || "");
-      cuerpo += `<div class="pbv-jug${E.paginajug ? " pag" : ""}" data-pbk="${k}" data-pbt="${it.t}" data-pbid="${esc(x.id)}"><h3>${esc(x.nombre || "(sin nombre)")}</h3>${(notas && E.notas) ? `<p class="pbv-no">${esc(notas)}</p>` : ""}${(d.pasos && d.pasos.length) ? `<button class="pbv-anim jug-btn" type="button">▶ Reproducir animación completa</button><div class="pbv-fases">${d.pasos.map((q, i) => { const ls = lineas(q.texto); return `<figure><figcaption>${esc(q.titulo || "Fase " + (i + 1))}</figcaption><div class="pista" data-pbf="${i}"></div>${ls.length ? `<ul>${ls.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}</figure>`; }).join("")}</div>` : '<p class="peq">Sin dibujo.</p>'}</div>`;
+      cuerpo += `<div class="pbv-jug${E.paginajug ? " pag" : ""}" data-pbk="${k}" data-pbt="${it.t}" data-pbid="${esc(x.id)}"><h3>${esc(x.nombre || "(sin nombre)")}</h3>${(notas && E.notas) ? `<p class="pbv-no">${esc(notas)}</p>` : ""}${(d.pasos && d.pasos.length) ? `<button class="pbv-anim jug-btn" type="button">▶ Reproducir animación completa</button>${pbFasesH(d, lineas)}` : '<p class="peq">Sin dibujo.</p>'}</div>`;
     });
     cuerpo += `</section>`;
   });
   const eq = equipoDe(), rutaEsc = (p.data && p.data.escudo) ? (p.data.escudo === "none" ? "" : p.data.escudo) : eq.ruta, crest = rutaEsc && nube ? nube.storage.from("entrenador").getPublicUrl(rutaEsc).data.publicUrl : "";
   const portada = E.portada ? `<section class="pbv-portada">${crest ? `<img src="${esc(crest)}" alt="">` : ""}<h1>${esc(p.nombre || "Playbook")}</h1><div class="pbv-sub">${esc(p.equipo || eq.equipo || "")}${(p.temporada || eq.temporada) ? " · " + esc(p.temporada || eq.temporada) : ""}</div><div class="pbv-lin"></div>${(p.data && p.data.notas && E.notas) ? `<p class="pbv-no" style="max-width:520px;">${esc(p.data.notas).replace(/\n/g, "<br>")}</p>` : ""}<div class="pbv-brand">Scout<span>Flow</span></div></section>` : "";
   return `<div class="pbv cap-${E.cap}" style="${pbVars(E)}">${portada}<header class="pbv-h">${E.portada ? "" : `<div class="pbv-brand mini">Scout<span>Flow</span></div><h1>${esc(p.nombre || "Playbook")}</h1><div class="peq">${esc(p.equipo || "")}${p.temporada ? " · " + esc(p.temporada) : ""}</div>`}${(!E.portada && p.data && p.data.notas && E.notas) ? `<p class="pbv-no">${esc(p.data.notas).replace(/\n/g, "<br>")}</p>` : ""}</header>${E.indice ? `<details class="pbv-toc" open><summary>Índice</summary>${toc}</details>` : ""}${cuerpo}</div>`;
+}
+/* fases de una jugada para el playbook: si tiene varias opciones, cada una con su título (el orden coincide con el de pedirFases) */
+function pbFasesH(d, lineas) {
+  const fig = (q, i, ini) => { const ls = lineas(q.texto); return `<figure><figcaption>${esc(q.titulo || "Fase " + (i + 1))}</figcaption><div class="pista" data-pbf="${ini + i}"></div>${ls.length ? `<ul>${ls.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}</figure>`; };
+  if (!(d.opciones && d.opciones.length > 1)) return `<div class="pbv-fases">${d.pasos.map((q, i) => fig(q, i, 0)).join("")}</div>`;
+  const act = d.opAct || 0, grupos = [{ nombre: d.opciones[act].nombre || "Opción " + (act + 1), pasos: d.pasos }];
+  d.opciones.forEach((o, k) => { if (k !== act && (o.pasos || []).length) grupos.push({ nombre: o.nombre || "Opción " + (k + 1), pasos: o.pasos }); });
+  let ini = 0;
+  return grupos.map(g => { const h = `<div class="pbv-opt" style="font-weight:900;color:#e8590c;border-bottom:2px solid #e8590c;margin:8px 0 4px;padding-bottom:2px;">${esc(g.nombre)}</div><div class="pbv-fases">${g.pasos.map((q, i) => fig(q, i, ini)).join("")}</div>`; ini += g.pasos.length; return h; }).join("");
 }
 function pbCargar(root) {
   root.querySelectorAll(".pbv-jug").forEach(el => {
@@ -3167,7 +3176,7 @@ function dibujosDePlan(p) {
     const lista = ids.map(id => D.ejercicios.find(y => y.id === id) || D.jugadas.find(y => y.id === id)).filter(x => x && diagDe(x) && diagDe(x).pasos && diagDe(x).pasos.length);
     if (!lista.length) { ok(out); return; }
     let falta = lista.length; const fin = () => { clearTimeout(t); ok(out); }, t = setTimeout(() => ok(out), 8000);
-    lista.forEach(x => pedirFases(x, "ejercicios", "imp|" + x.id + "|" + Date.now(), (svgs) => { out[x.id] = svgs || []; if (--falta <= 0) fin(); }));
+    lista.forEach(x => pedirFases(x, "ejercicios", "imp|" + x.id + "|" + Date.now(), (svgs, ops) => { out[x.id] = svgs || []; out["ops|" + x.id] = ops || []; if (--falta <= 0) fin(); }));
   });
 }
 async function imprimirPlan(p) {
@@ -3180,10 +3189,12 @@ async function imprimirPlan(p) {
   d.ejercicios.forEach((e) => {
     if (e.sec) { cierra(); sub = 0; secAb = true; res += `<tr class="s"><td colspan="3">${esc(e.titulo || "Sección")}</td></tr>`; det += `<div class="pdf-sec"><span>${esc(e.titulo || "Sección")}</span><span>§SUB§</span></div>`; return; }
     const ej = ejDe(e), ini = hmDe(d.inicio, acum), dd = (ej && ej.data) || {}; acum += Number(e.min) || 0; sub += Number(e.min) || 0; n++;
-    const fin = hmDe(d.inicio, acum), svgs = (dib[e.id] || []).slice(0, Math.min(6, ((diagDe(ejDe(e)) || {}).pasos || []).length || 6));
+    const fin = hmDe(d.inicio, acum), ops = dib["ops|" + e.id] || [], todos = dib[e.id] || [], svgs = ops.length > 1 ? todos : todos.slice(0, Math.min(6, ((diagDe(ejDe(e)) || {}).pasos || []).length || 6));
+    const figs = (arr, ini, tot) => arr.map((sv, i) => `<figure><div>${sv}</div>${tot > 1 ? `<figcaption>Fase ${ini + i + 1}</figcaption>` : ""}</figure>`).join("");
+    const dibH = ops.length > 1 ? ops.map(o => `<div style="width:100%;font-weight:900;font-size:10.5pt;color:#e8590c;border-bottom:1.5px solid #e8590c;margin:3mm 0 1mm;">${esc(o.nombre)}</div>` + figs(todos.slice(o.ini, o.ini + o.n), 0, o.n)).join("") : figs(svgs, 0, svgs.length);
     res += `<tr><td>${ini}–${fin}</td><td><b>${esc(tituloSeg(e) || "(sin título)")}</b></td><td style="text-align:right;">${e.min || 0} min</td></tr>`;
     const chips = [dd.categoria, dd.materiales ? "Material: " + dd.materiales : ""].filter(Boolean).map(t => `<span>${esc(t)}</span>`).join("");
-    det += `<div class="pdf-ej"><div class="pdf-t"><b>${ini}</b><span>${e.min || 0} min</span><i>Ejercicio ${n}</i></div><div class="pdf-c"><h3>${esc(tituloSeg(e) || "(sin título)")}</h3>${chips ? `<div class="pdf-chips">${chips}</div>` : ""}${dd.descripcion ? `<p>${esc(dd.descripcion).replace(/\n/g, "<br>")}</p>` : ""}${e.notas ? `<div class="pdf-nota"><b>Notas:</b> ${esc(e.notas).replace(/\n/g, "<br>")}</div>` : ""}${eqBloque(e, "pdf")}${svgs.length ? `<div class="pdf-dib">${svgs.map((sv, i) => `<figure><div>${sv}</div>${svgs.length > 1 ? `<figcaption>Fase ${i + 1}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}</div></div>`;
+    det += `<div class="pdf-ej"><div class="pdf-t"><b>${ini}</b><span>${e.min || 0} min</span><i>Ejercicio ${n}</i></div><div class="pdf-c"><h3>${esc(tituloSeg(e) || "(sin título)")}</h3>${chips ? `<div class="pdf-chips">${chips}</div>` : ""}${dd.descripcion ? `<p>${esc(dd.descripcion).replace(/\n/g, "<br>")}</p>` : ""}${e.notas ? `<div class="pdf-nota"><b>Notas:</b> ${esc(e.notas).replace(/\n/g, "<br>")}</div>` : ""}${eqBloque(e, "pdf")}${svgs.length ? `<div class="pdf-dib">${dibH}</div>` : ""}</div></div>`;
   });
   cierra();
   const h = $("hojaImp"); h.className = "pdf-plan";
