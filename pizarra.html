@@ -1275,9 +1275,9 @@ const CLIP_INI = "", CLIP_FIN = "";
 /* escudo del equipo dibujado en el suelo de la pista (como el logo pintado en la cancha) */
 function escudoSvg(j, opciones) {
   if (!j || !j.escudo || (opciones && (opciones.mini || opciones.interactivo)) || !/^(https?:|data:image)/i.test(j.escudo)) return "";
-  const h = String(j.escudo).replace(/"/g, "&quot;"), una = (cx, cy, t, op) => `<image href="${h}" x="${cx * S - t * S / 2}" y="${cy * S - t * S / 2}" width="${t * S}" height="${t * S}" opacity="${op}" preserveAspectRatio="xMidYMid meet" style="pointer-events:none"/>`;
-  /* grande en el centro de la media pista (donde va el circulo central) y pequenos en los costados, lejos de la zona de juego */
-  return una(7.5, 12.6, 4.4, 0.45) + una(1.7, 11.6, 1.7, 0.4) + una(13.3, 11.6, 1.7, 0.4);
+  const h = String(j.escudo).replace(/"/g, "&quot;"), una = (cx, cy, t, op) => `<use href="#sfEsc" transform="translate(${cx * S - t * S / 2} ${cy * S - t * S / 2}) scale(${t * S})" opacity="${op}" style="pointer-events:none"/>`;
+  /* grande en el centro de la media pista (donde va el circulo central) y pequenos en los costados, lejos de la zona de juego; la imagen se define una sola vez */
+  return `<defs><image id="sfEsc" href="${h}" x="0" y="0" width="1" height="1" preserveAspectRatio="xMidYMid meet"/></defs>` + una(7.5, 12.6, 4.4, 0.45) + una(1.7, 11.6, 1.7, 0.4) + una(13.3, 11.6, 1.7, 0.4);
 }
 function svgPaso(j, i, opciones) {
   opciones = opciones || {};
@@ -1531,14 +1531,15 @@ function inclGuardada() { try { const g = Number(localStorage.getItem("sf_incl")
 /* dibuja la imagen de la pista en perspectiva (tira a tira): arriba mas estrecha, abajo mas ancha, como una camara desde la grada */
 const _tablaIncl = {};
 function pintarInclinada(cx, img, W, Hd, ang) {
-  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height, th = ang * Math.PI / 180, d = 2, n = Math.max(60, Math.min(sh, 540));
+  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height, th = ang * Math.PI / 180, d = 2, n = Math.max(60, Math.min(sh, 300));
   const key = [W, Hd, ang, sh].join("|"); let T = _tablaIncl[key];
   if (!T) {
     const yb = (hv) => hv * Math.cos(th) * d / (d + hv * Math.sin(th)), y0 = yb(1); T = [];
     for (let i = 0; i <= n; i++) { const hv = 1 - i / n; T.push({ y: Hd * (1 - yb(hv) / y0), sc: d / (d + hv * Math.sin(th)) }); }
     _tablaIncl[key] = T;
   }
-  let fondo = "#d9b98a"; try { const c = document.createElement("canvas"); c.width = c.height = 1; const k = c.getContext("2d"); k.drawImage(img, 3, 3, 1, 1, 0, 0, 1, 1); const q = k.getImageData(0, 0, 1, 1).data; fondo = "rgb(" + q[0] + "," + q[1] + "," + q[2] + ")"; } catch (e) { /* nada */ }
+  if (!pintarInclinada.fondo) { pintarInclinada.fondo = "#d9b98a"; try { const c = document.createElement("canvas"); c.width = c.height = 1; const k = c.getContext("2d"); k.drawImage(img, 3, 3, 1, 1, 0, 0, 1, 1); const q = k.getImageData(0, 0, 1, 1).data; pintarInclinada.fondo = "rgb(" + q[0] + "," + q[1] + "," + q[2] + ")"; } catch (e) { /* nada */ } }
+  const fondo = pintarInclinada.fondo;
   cx.fillStyle = fondo; cx.fillRect(0, 0, W, Hd);
   for (let i = 0; i < n; i++) {
     const a = T[i], b = T[i + 1], w = W * b.sc, y = a.y, hh = Math.max(1, b.y - a.y + 1);
@@ -1579,14 +1580,25 @@ async function exportarDos(jug, url, dur, ang) {
     const trozos = [], rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 5000000 });
     rec.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
     const parado = new Promise((ok) => { rec.onstop = ok; });
-    let imgPlay = null, pend = false;
-    const pintarPlay = () => { if (pend) return; const sv = caja.querySelector("svg"); if (!sv) return; pend = true; const img = new Image(); img.onload = () => { imgPlay = img; pend = false; }; img.onerror = () => { pend = false; }; const cl = sv.cloneNode(true), vb = (sv.getAttribute("viewBox") || "0 0 150 140").split(/[ ,]+/).map(Number); cl.setAttribute("width", 1920); cl.setAttribute("height", Math.round(1920 * vb[3] / vb[2])); cl.removeAttribute("style"); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(cl)); };
+    let imgPlay = null, enVuelo = 0, seq = 0, aceptada = 0; const RW = ang ? 1280 : 960;
+    const cvT = ang ? document.createElement("canvas") : null; if (cvT) { cvT.width = W; cvT.height = H; }   /* la pista inclinada se calcula una vez por imagen nueva, no en cada fotograma del video */
+    /* se preparan hasta 2 imagenes de la jugada a la vez (blob en vez de texto gigante) para que el movimiento vaya fluido */
+    const pintarPlay = () => {
+      if (enVuelo >= 2) return; const sv = caja.querySelector("svg"); if (!sv) return;
+      const mi = ++seq, img = new Image(); enVuelo++;
+      const cl = sv.cloneNode(true), vb = (sv.getAttribute("viewBox") || "0 0 150 140").split(/[ ,]+/).map(Number);
+      cl.setAttribute("width", RW); cl.setAttribute("height", Math.round(RW * vb[3] / vb[2])); cl.removeAttribute("style");
+      const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(cl)], { type: "image/svg+xml;charset=utf-8" }));
+      img.onload = () => { enVuelo--; if (mi > aceptada) { aceptada = mi; imgPlay = img; if (cvT) { try { pintarInclinada(cvT.getContext("2d"), img, W, H, ang); } catch (e) { /* nada */ } } } URL.revokeObjectURL(url); };
+      img.onerror = () => { enVuelo--; URL.revokeObjectURL(url); };
+      img.src = url;
+    };
     fotogramaAnim(j, caja, 0, 0, dur); pintarPlay();
     await new Promise(r => setTimeout(r, 150));
     let animOk = false;
     const dibujar = () => {
       cx.fillStyle = "#000"; cx.fillRect(0, 0, W, HV); try { cx.drawImage(vid, 0, 0, W, HV); } catch (e) { /* nada */ }
-      cx.save(); cx.translate(0, HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) pintarInclinada(cx, imgPlay, W, H, ang); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
+      cx.save(); cx.translate(0, HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) cx.drawImage(cvT, 0, 0, W, H); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
     };
     dibujar();
     try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
