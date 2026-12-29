@@ -2283,8 +2283,8 @@ function importarJugadasArchivo(carp) {
       for (const x of lista) { const id = idNuevo("j"); const j = Object.assign({}, x, { id, compartida: false, carpeta: carp || "" });
         if (await guardarFila("jugadas", { id, nombre: j.nombre || "Jugada", tipo: j.tipo || "", carpeta: carp || "", favorita: !!j.favorita, compartida: false, data: j })) ids.push(id); }
       await cargarTodo(); const vistas = ids.filter(i => D.jugadas.some(y => y.id === i)).length;
-      ir("jugadas", carp || "");
-      aviso(!ids.length ? "No se pudo importar" : vistas === ids.length ? vistas + " jugada(s) importada(s) ✓ (búscalas por nombre)" : ids.length + " guardada(s) pero solo " + vistas + " se ven: avísame");
+      ir("jugadas", carp || ""); if (vistas) { ordenar = "recientes"; fx = { rec: true }; pintar(); }   /* se ven nada más importar: filtro «Últimos 7 días» */
+      aviso(!ids.length ? "No se pudo importar" : vistas === ids.length ? vistas + " jugada(s) importada(s) ✓ (filtro «Últimos 7 días» puesto)" : ids.length + " guardada(s) pero solo " + vistas + " se ven: avísame");
     } catch (e) { aviso("El archivo no es válido."); } };
     r.readAsText(f); };
   inp.click();
