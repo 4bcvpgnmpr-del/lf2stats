@@ -117,7 +117,7 @@
   #editorMarco,#visorMarco{position:fixed;inset:0;z-index:250;background:var(--bg);display:none;flex-direction:column;}
   #editorMarco.ver,#visorMarco.ver{display:flex;}
   #editorMarco iframe,#visorMarco iframe{flex:1;border:0;width:100%;}
-  #visorMarco .cabv{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--ink);color:#fff;font-weight:700;}
+  #visorMarco .cabv{position:absolute;top:8px;right:10px;z-index:5;display:flex;padding:0;background:none;} #visorMarco .cabv span{display:none;} #visorMarco .cabv button{padding:6px 11px;font-size:15px;border-radius:999px;opacity:.9;box-shadow:0 2px 8px rgba(0,0,0,.35);}
   #aviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1b2432;color:#fff;padding:11px 18px;border-radius:12px;font-weight:700;z-index:400;opacity:0;pointer-events:none;transition:opacity .2s;}
   #aviso.ver{opacity:1;}
 
@@ -858,7 +858,7 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
 
 <!-- editor de jugadas (pizarra) y visor -->
 <div id="editorMarco"><iframe id="marcoEd" title="Editor de jugadas"></iframe></div>
-<div id="visorMarco"><div class="cabv"><span id="tituloVisor">Jugada</span><button class="gris" id="cerrarVisor">Cerrar ✕</button></div><iframe id="marcoVisor" title="Jugada" allowfullscreen allow="fullscreen; remote-playback"></iframe></div>
+<div id="visorMarco"><div class="cabv"><span id="tituloVisor">Jugada</span><button class="gris" id="cerrarVisor" title="Cerrar">✕</button></div><iframe id="marcoVisor" title="Jugada" allowfullscreen allow="fullscreen; remote-playback"></iframe></div>
 
 <div id="planEd"></div>
 <div id="pbEd"></div>

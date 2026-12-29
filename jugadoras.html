@@ -483,8 +483,8 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
     <section id="tab-despues" hidden></section>
     <section id="tab-jugadas" hidden></section>
     <div id="visorJugada" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(15,23,35,.8);padding:10px;">
-      <div style="background:#fff;border-radius:16px;height:100%;max-width:900px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;">
-        <div style="padding:8px 10px;text-align:right;"><button id="cerrarVisorJugada" style="font:inherit;font-weight:800;border:1.5px solid var(--wood-line);background:var(--white);border-radius:10px;padding:8px 14px;cursor:pointer;">Cerrar ✕</button></div>
+      <div style="position:relative;background:#fff;border-radius:16px;height:100%;max-width:900px;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;">
+        <div style="position:absolute;top:8px;right:10px;z-index:5;"><button id="cerrarVisorJugada" title="Cerrar" style="font:inherit;font-weight:800;border:1.5px solid var(--wood-line);background:var(--white);border-radius:999px;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35);">✕</button></div>
         <iframe id="marcoJugada" title="Jugada" style="flex:1;border:0;width:100%;"></iframe>
       </div>
     </div>
