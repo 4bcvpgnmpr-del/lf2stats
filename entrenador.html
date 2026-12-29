@@ -1941,7 +1941,7 @@ function opcionesElemento(tipo, x) {
   if (tipo === "jugadas" && !SOY_AYU && D.comparte && puedeEscribir && !OFFLINE) o.push(["👥 Compartir con ayudantes…", () => compartirAyudantes("jugada", x.id, x.nombre)]);
   if (dib) o.push(["⬇ Descargar PDF", () => pdfElemento(tipo, x)]);
   if (dib && puedeEscribir && !OFFLINE) o.push(["🌍 Publicar en la comunidad…", () => comPublicar(tipo, x)]);
-  o.push(["🏷 Etiquetas…", () => editarTags(tipo, [x])], ["-"], ["📁 Mover a carpeta…", () => moverACarpeta(tipo, [x])], ...(tipo === "jugadas" && !ajena(x) ? [["📌 Añadir también a otra carpeta…", () => tambienEnCarpetas(x)]] : []), ["⧉ Copiar", () => duplicar(tipo, x)], ["-"], ["🗑 Eliminar", () => borrarElemento(tipo, x), "pel"]);
+  o.push(["🏷 Etiquetas…", () => editarTags(tipo, [x])], ["-"], ["📁 Mover a carpeta…", () => moverACarpeta(tipo, [x])], ...(tipo === "jugadas" && !ajena(x) ? [["📌 Añadir también a otra carpeta…", () => tambienEnCarpetas(x)], ["🛡 Escudo en la pista…", () => escudoJugadaPon(x)]] : []), ["⧉ Copiar", () => duplicar(tipo, x)], ["-"], ["🗑 Eliminar", () => borrarElemento(tipo, x), "pel"]);
   return o;
 }
 async function moverCarpeta(tipo, de, a) {
@@ -2297,6 +2297,7 @@ function verEjercicio(ej) {
 /* escudo del equipo de la jugada: por el nombre del equipo o, si no, por su carpeta */
 function escudoJugada(x) {
   try {
+    if (x.data && x.data.escudo) return x.data.escudo;   /* el que pusiste tú a mano manda */
     const E = (typeof CAL !== "undefined" && CAL.escudos) || {}, eq = calNorm((x.data && x.data.equipo) || "");
     if (eq && E[eq]) return E[eq];
     const k = eq && Object.keys(E).find(k => k && Math.min(k.length, eq.length) >= 4 && (k.includes(eq) || eq.includes(k)));
@@ -2348,6 +2349,28 @@ function nuevaCarpetaTipo(tipo, carpeta, kindSug) {
   $("ncA").onclick = ok; $("ncC").onclick = cerrarVentana; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
 }
 /* ------------ una jugada «también» en otras carpetas ------------ */
+/* ponerle a una jugada (o a todas las de su carpeta) tu propio escudo para la pista */
+function escudoJugadaPon(x) {
+  const hay = (x.data && x.data.escudo) || escudoJugada(x), mismos = x.carpeta ? (D.jugadas || []).filter(y => !ajena(y) && (y.carpeta || "") === x.carpeta) : [];
+  const m = ventana(`<h3>🛡 Escudo en la pista</h3><p class="peq" style="margin:0 0 8px">Sale pintado en el suelo de la pista de «${esc(x.nombre)}». Si el equipo ya tiene escudo, se pone solo; aquí puedes poner el tuyo.</p>
+    <div style="display:flex;align-items:center;gap:12px;margin:8px 0">${hay ? `<img src="${esc(hay)}" alt="" style="height:64px;width:64px;object-fit:contain;background:#eee;border-radius:10px" referrerpolicy="no-referrer">` : `<div style="height:64px;width:64px;border-radius:10px;background:#eee;display:flex;align-items:center;justify-content:center;color:#888">sin escudo</div>`}<button class="naranja" id="esElegir">Elegir imagen…</button>${x.data && x.data.escudo ? '<button class="gris" id="esQuitar">Quitar el mío</button>' : ""}</div>
+    ${mismos.length > 1 ? `<label class="it" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="esTodas" checked><span>Ponerlo en las ${mismos.length} jugadas de la carpeta «${esc(x.carpeta)}»</span></label>` : ""}
+    <div class="pie-m"><button class="gris" id="esC">Cerrar</button></div>`);
+  const guardar = async (url) => {
+    const lista = ($("esTodas") && $("esTodas").checked) ? mismos : [x]; cerrarVentana(); let fallo = "";
+    for (const y of lista) { const d = clonar(y.data || {}); if (url) d.escudo = url; else delete d.escudo; const { error } = await nube.from("jugadas").update({ data: d }).eq("id", y.id); if (error) { fallo = error.message; break; } }
+    if (fallo) { aviso("No se pudo guardar: " + fallo); return; } aviso(url ? "Escudo puesto en " + lista.length + " jugada(s) ✓" : "Escudo quitado"); await cargarTodo(); pintar();
+  };
+  $("esC").onclick = cerrarVentana;
+  if ($("esQuitar")) $("esQuitar").onclick = () => guardar("");
+  $("esElegir").onclick = () => {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+    inp.onchange = () => { const f = inp.files[0]; if (!f) return; if (f.size > 8 * 1024 * 1024) { aviso("La imagen pesa más de 8 MB."); return; } const rd = new FileReader();
+      rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 300 / Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k)); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); guardar(cv.toDataURL("image/png")); }; im.onerror = () => aviso("No se pudo leer esa imagen"); im.src = rd.result; };
+      rd.readAsDataURL(f); };
+    inp.click();
+  };
+}
 function tambienEnCarpetas(x) {
   const act = new Set((x.data && x.data.tambien) || []);
   const cs = rutasCarpetas("jugadas").map(c => c.nombre).filter(r => r !== (x.carpeta || "")).sort((a, b) => a.localeCompare(b, "es"));
