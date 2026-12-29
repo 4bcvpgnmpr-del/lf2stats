@@ -624,9 +624,10 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
             <button id="zmMano" title="Mover el lienzo (mano)">✋</button><span class="sep"></span>
             <button id="zmMenos" title="Alejar">−</button><span id="zmPct" class="pct">100%</span><button id="zmMas" title="Acercar">+</button>
             <button id="zmMenu" title="Niveles de zoom">▾</button><span class="sep"></span>
-            <button id="zmAjustar" title="Ajustar la pista a la pantalla">⛶ Ajustar pista</button>
+            <button id="zmAjustar" title="Ajustar la pista a la pantalla">⛶ Ajustar pista</button><span class="sep"></span><button id="btnCalco" title="Pon un vídeo tuyo detrás de la pista y coloca las fichas encima (gratis, sin IA)">🎞 Calcar</button>
             <div id="zmLista"></div>
           </div>
+          <div id="calcoBar" style="display:none"></div>
           <div class="leyenda" id="leyenda"></div>
           <p class="hint" id="ayuda"></p>
         </div>
@@ -1478,6 +1479,55 @@ function grabarVideo(cfg) {
   } catch (e) { resp({ error: String(e && e.message || e) }); }
 }
 
+/* exporta "Los dos": la jugada animada arriba y el video de referencia debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
+async function exportarDos(jug, url, dur) {
+  const fin = (m) => aviso(m);
+  if (!window.MediaRecorder) { fin("Este navegador no puede grabar video."); return; }
+  if (!/\.(mp4|webm|mov)(\?|$)/i.test(url) && !String(url).startsWith("https://scoutflow-videos.")) { fin("Este video es de YouTube/Vimeo y no se puede grabar. Solo vale un video subido como archivo."); return; }
+  const j = normalizar(JSON.parse(JSON.stringify(jug))); fijarCampo(j);
+  const W = 960, H = Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1;
+  const vid = document.createElement("video"); vid.crossOrigin = "anonymous"; vid.playsInline = true; vid.preload = "auto"; vid.src = url;
+  const caja = document.createElement("div"); caja.style.cssText = "position:fixed;left:-9999px;top:0;width:" + W + "px;height:" + H + "px;"; document.body.appendChild(caja);
+  const limpiar = () => { try { caja.remove(); } catch (e) { /* nada */ } try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) { /* nada */ } };
+  try {
+    fin("Preparando el video…");
+    await new Promise((ok, no) => { vid.onloadedmetadata = ok; vid.onerror = () => no(new Error("No se pudo abrir el video")); setTimeout(() => no(new Error("El video tarda demasiado")), 15000); });
+    const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, HV = Math.round(W * vh / vw) & ~1, TH = H + HV;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = TH; const cx = cv.getContext("2d");
+    const tipos = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], tipo = tipos.find(t => MediaRecorder.isTypeSupported(t));
+    if (!tipo) throw new Error("Este navegador no puede grabar video");
+    const flujo = cv.captureStream(30);
+    try { const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), src = ac.createMediaElementSource(vid), dst = ac.createMediaStreamDestination(); src.connect(dst); dst.stream.getAudioTracks().forEach(t => flujo.addTrack(t)); } catch (e) { /* sin sonido */ }
+    const trozos = [], rec = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 5000000 });
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
+    const parado = new Promise((ok) => { rec.onstop = ok; });
+    let imgPlay = null, pend = false;
+    const pintarPlay = () => { if (pend) return; const sv = caja.querySelector("svg"); if (!sv) return; pend = true; const img = new Image(); img.onload = () => { imgPlay = img; pend = false; }; img.onerror = () => { pend = false; }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(sv)); };
+    fotogramaAnim(j, caja, 0, 0, dur); pintarPlay();
+    await new Promise(r => setTimeout(r, 150));
+    let animOk = false, termino = false;
+    const dibujar = () => {
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) cx.drawImage(imgPlay, 0, 0, W, H);
+      cx.fillStyle = "#000"; cx.fillRect(0, H, W, HV); try { cx.drawImage(vid, 0, H, W, HV); } catch (e) { /* nada */ }
+    };
+    dibujar();
+    try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
+    rec.start(250);
+    animarJugada(j, caja, dur, { enProgreso: pintarPlay, alAcabar: () => { animOk = true; pintarPlay(); } });
+    await new Promise((ok) => {
+      const lp = () => { dibujar(); if ((vid.ended || vid.paused && vid.currentTime >= vid.duration - 0.05) && animOk) { ok(); return; } requestAnimationFrame(lp); };
+      lp(); vid.onended = () => { /* el bucle lo detecta */ };
+    });
+    termino = true; await new Promise(r => setTimeout(r, 300)); dibujar(); rec.stop(); await parado; limpiar();
+    const ext = /mp4/.test(tipo) ? "mp4" : "webm", blob = new Blob(trozos, { type: tipo.split(";")[0] });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((jug.nombre || "jugada").replace(/[^\w\- ]+/g, "").trim() || "jugada") + " + video." + ext; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 4000);
+    fin("Listo ✓ (se descargó el video)");
+  } catch (e) {
+    limpiar();
+    const m = String(e && e.message || e); fin("No se pudo exportar: " + m + (/tainted|SecurityError|cross|CORS/i.test(m) ? " (el servidor del video no permite grabarlo)" : ""));
+  }
+}
+
 /* "hornea" la jugada: posiciones por fotograma, para dibujarla en 2D y 3D en el editor de video */
 function hornearJugada(jug, dur) {
   const j = normalizar(JSON.parse(JSON.stringify(jug))); fijarCampo(j);
@@ -2210,9 +2260,9 @@ function crearVisor(ids, dur) {
     v.modo = "pista"; v.vsel = 0; cont.classList.remove("vm-video", "vm-dual"); [...cont.children].forEach(el => { el.style.order = ""; });
     if (!vids.length) return;
     const barra = document.createElement("div"); barra.className = "vmodo";
-    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
+    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-x="1" title="Descargar un video con la jugada arriba y el video debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
     cont.insertBefore(barra, pista);
-    barra.addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
+    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur); return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
     const sel = barra.querySelector("select"); if (sel) sel.addEventListener("change", () => { v.vsel = Number(sel.value) || 0; poner(v.modo, true); });
   };
   v.cerrar = detener;
@@ -4101,6 +4151,74 @@ window.RT_SOLO='#notas,#textosFases textarea';
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar); else arrancar();
 })();
 
+</script>
+<script>
+/* ---------- CALCAR DE UN VÍDEO (gratis, sin IA): el vídeo se ve encima de la pista y colocas las fichas sobre las jugadoras ---------- */
+(function () {
+  var C = { url: "", vid: null, op: 0.5, esc: 100, dx: 0, dy: 0, esp: false }, bar = null;
+  var pista = $("pista"); if (!pista || !$("btnCalco")) return;
+  /* al redibujar la pista solo se cambia el dibujo, no el vídeo (así no parpadea ni se pausa) */
+  var d0 = Object.getOwnPropertyDescriptor(Element.prototype, "innerHTML");
+  Object.defineProperty(pista, "innerHTML", { configurable: true,
+    get: function () { return d0.get.call(this); },
+    set: function (v) {
+      if (C.vid && C.vid.parentNode === this) { var t = document.createElement("div"); d0.set.call(t, v); var nuevo = t.querySelector("svg"), viejo = this.querySelector("svg"); if (nuevo && viejo) { this.replaceChild(nuevo, viejo); return; } }
+      d0.set.call(this, v); if (C.vid) poner();
+    } });
+  function estilo() {
+    if (!C.vid) return;
+    C.vid.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:3;opacity:" + C.op + ";transform:translate(" + C.dx + "%," + C.dy + "%) scale(" + (C.esc / 100) + (C.esp ? ") scaleX(-1" : "") + ");transform-origin:50% 50%;";
+  }
+  function poner() { if (!C.vid) return; pista.style.position = "relative"; if (C.vid.parentNode !== pista) pista.appendChild(C.vid); estilo(); }
+  function quitar() { if (C.vid) { try { C.vid.pause(); } catch (e) { /* nada */ } if (C.vid.parentNode) C.vid.parentNode.removeChild(C.vid); } if (C.url) { try { URL.revokeObjectURL(C.url); } catch (e) { /* nada */ } } C.vid = null; C.url = ""; if (bar) bar.style.display = "none"; $("btnCalco").classList.remove("on"); }
+  function fmt(t) { t = Math.max(0, t || 0); var m = Math.floor(t / 60), s = (t % 60).toFixed(1); return m + ":" + (s < 10 ? "0" : "") + s; }
+  function flechas() {
+    var n = 0, P = jugada.pasos; if (P.length < 2) { aviso("Haz primero varias fases (botón «Siguiente») y coloca las fichas en cada una."); return; }
+    snap();
+    for (var i = 0; i < P.length - 1; i++) {
+      var a = P[i], b = P[i + 1];
+      Object.keys(a.pos).forEach(function (k) {
+        var p0 = a.pos[k], p1 = b.pos[k]; if (!p1 || Math.hypot(p1.x - p0.x, p1.y - p0.y) < 0.8) return;
+        if (a.lineas.some(function (l) { return l.de === k && MOVEDORAS.indexOf(l.t) >= 0; })) return;
+        a.lineas.push({ t: a.balon === k ? "bote" : "mueve", de: k, pts: [[p0.x, p0.y], [p1.x, p1.y]], despues: false }); n++;
+      });
+    }
+    pintar(); aviso(n ? n + " flechas creadas entre las fases" : "No hay movimientos nuevos que dibujar");
+  }
+  function montar() {
+    bar = $("calcoBar"); if (bar.dataset.ok) return; bar.dataset.ok = "1";
+    bar.style.cssText = "margin:6px 8px 84px;padding:8px 10px;border:1px solid var(--line,#d9cdb8);border-radius:12px;background:#fff;font-size:13px;display:none;flex-direction:column;gap:8px";
+    var fila = "display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap", rg = "flex:1;min-width:110px"; var st = document.createElement('style'); st.textContent = '#calcoBar label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap} #calcoBar input[type=range]{width:96px;padding:0;margin:0} #calcoBar #clSc{width:auto} #calcoBar button{padding:7px 11px;font-size:13px;width:auto;min-height:0}'; document.head.appendChild(st);
+    bar.innerHTML = "<div style='" + fila + "'><button class='naranja' id='clElegir'>📂 Elegir vídeo</button><input type='file' id='clArch' accept='video/*' style='display:none'><button id='clAt' title='Atrás un poco'>⏪</button><button id='clPl' title='Reproducir / pausar'>▶</button><button id='clAd' title='Adelante un poco'>⏩</button><input type='range' id='clSc' min='0' max='1000' value='0' style='" + rg + "'><span id='clT' style='min-width:84px;text-align:right'>0:00.0</span></div>" +
+      "<div style='" + fila + "'><label>Ver el vídeo <input type='range' id='clOp' min='10' max='95' value='50'></label><label>Tamaño <input type='range' id='clEs' min='40' max='250' value='100'></label><label>Mover ↔ <input type='range' id='clDx' min='-60' max='60' value='0'></label><label>Mover ↕ <input type='range' id='clDy' min='-60' max='60' value='0'></label><label><input type='checkbox' id='clEsp'> Espejo</label></div>" +
+      "<div style='" + fila + "'><button id='clFl' title='Dibuja una flecha de cada jugadora desde donde estaba en una fase hasta donde está en la siguiente'>➜ Crear las flechas entre fases</button><button class='gris' id='clX' style='margin-left:auto'>✕ Quitar vídeo</button></div>" +
+      "<div style='opacity:.7'>1) Elige el vídeo y pausa en el momento que quieras. 2) Arrastra las fichas encima de las jugadoras. 3) «Siguiente» para la fase siguiente, avanza el vídeo y vuelve a colocarlas. 4) Al final, «Crear las flechas». El vídeo no se guarda en la jugada.</div>";
+    var q = function (id) { return bar.querySelector("#" + id); };
+    q("clElegir").onclick = function () { q("clArch").click(); };
+    q("clArch").onchange = function () {
+      var f = q("clArch").files[0]; if (!f) return; quitarSoloVideo();
+      var v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; C.url = URL.createObjectURL(f); v.src = C.url; C.vid = v;
+      v.addEventListener("loadedmetadata", function () { v.currentTime = 0; });
+      v.addEventListener("timeupdate", function () { q("clT").textContent = fmt(v.currentTime) + " / " + fmt(v.duration); if (v.duration) q("clSc").value = Math.round(v.currentTime / v.duration * 1000); });
+      v.addEventListener("play", function () { q("clPl").textContent = "⏸"; }); v.addEventListener("pause", function () { q("clPl").textContent = "▶"; });
+      v.addEventListener("error", function () { aviso("Este navegador no puede abrir ese vídeo. Prueba con un .mp4"); });
+      poner(); q("clArch").value = "";
+    };
+    function quitarSoloVideo() { if (C.vid) { try { C.vid.pause(); } catch (e) { /* nada */ } if (C.vid.parentNode) C.vid.parentNode.removeChild(C.vid); } if (C.url) { try { URL.revokeObjectURL(C.url); } catch (e) { /* nada */ } } C.vid = null; C.url = ""; }
+    q("clPl").onclick = function () { if (!C.vid) return; if (C.vid.paused) C.vid.play(); else C.vid.pause(); };
+    q("clAt").onclick = function () { if (C.vid) { C.vid.pause(); C.vid.currentTime = Math.max(0, C.vid.currentTime - 0.1); } };
+    q("clAd").onclick = function () { if (C.vid) { C.vid.pause(); C.vid.currentTime = Math.min(C.vid.duration || 1e9, C.vid.currentTime + 0.1); } };
+    q("clSc").oninput = function () { if (C.vid && C.vid.duration) { C.vid.pause(); C.vid.currentTime = q("clSc").value / 1000 * C.vid.duration; } };
+    q("clOp").oninput = function () { C.op = q("clOp").value / 100; estilo(); };
+    q("clEs").oninput = function () { C.esc = +q("clEs").value; estilo(); };
+    q("clDx").oninput = function () { C.dx = +q("clDx").value; estilo(); };
+    q("clDy").oninput = function () { C.dy = +q("clDy").value; estilo(); };
+    q("clEsp").onchange = function () { C.esp = q("clEsp").checked; estilo(); };
+    q("clFl").onclick = flechas; q("clX").onclick = quitar;
+  }
+  $("btnCalco").onclick = function () { montar(); var ver = bar.style.display === "none"; bar.style.display = ver ? "flex" : "none"; $("btnCalco").classList.toggle("on", ver); if (!ver) quitar(); else if (!C.vid) bar.querySelector("#clElegir").click(); };
+  window.__calco = { C: C, poner: poner, flechas: flechas };
+})();
 </script>
 <script src="iapizarra.js"></script>
 <script src="neutro.js"></script>
