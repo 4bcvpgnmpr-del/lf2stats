@@ -227,9 +227,10 @@
 
   /* ===================== llamada al Worker ===================== */
   async function token() { try { var s = (await nube.auth.getSession()).data.session; return s ? s.access_token : ""; } catch (x) { return ""; } }
-  async function llamarVideo(sistema, usuario, url) {
+  function segs(t) { t = String(t || "").trim(); if (!t) return 0; var p = t.split(":").map(Number); if (p.some(isNaN)) return 0; return p.length === 1 ? p[0] * 60 : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 3600 + p[1] * 60 + p[2]; }
+  async function llamarVideo(sistema, usuario, url, desde, hasta) {
     var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
-    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/jugada-video", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ sistema: sistema, usuario: usuario, url: url }) });
+    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/jugada-video", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ sistema: sistema, usuario: usuario, url: url, desde: desde, hasta: hasta }) });
     var d = await r.json().catch(function () { return {}; });
     if (r.status === 404) throw new Error("Falta actualizar el Worker de Cloudflare (ia-worker.js nuevo)");
     if (!r.ok) throw new Error(d.error || ("Error " + r.status));
@@ -397,7 +398,7 @@
       ["Flex clásico para tiro del alero en el ala", "Saque de fondo en caja con opción de tirador y de pívot", "UCLA y stagger para la escolta a tiro de 3", "Contra zona 2-3: pase al poste alto y skip al lado débil"];
     m.innerHTML = "<style>" + CSS + "</style><div class='caja'><h3>✨ " + (esEJ ? "Crear ejercicio con IA" : "Crear jugada con IA") + "</h3><div class='hint' style='opacity:.7;font-size:13px'>Cuéntalo como se lo dirías a tu ayudante. Usa los nombres de siempre: flex, UCLA, stagger, caja, horns…</div>" +
       "<textarea id='iaTxt' placeholder='" + e(ejemplos[0]) + "'></textarea>" +
-      (esEJ ? "" : "<input id='iaYT' type='url' placeholder='🎬 Opcional: enlace de YouTube para copiar la jugada de un vídeo (IA gratis de Google)' style='width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit;font-size:13.5px'>") +
+      (esEJ ? "" : "<div style='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px'><input id='iaYT' type='url' placeholder='🎬 Opcional: enlace de YouTube para copiar la jugada de un vídeo (IA gratis de Google)' style='width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit;font-size:13.5px;flex:1;min-width:240px'><span style='font-size:12.5px;opacity:.8'>Solo el trozo:</span><input id='iaYD' placeholder='desde 0:00' style='width:84px;padding:9px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit;font-size:13px'><input id='iaYH' placeholder='hasta 4:00' style='width:84px;padding:9px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit;font-size:13px'></div>") +
       "<div class='fi'><button class='naranja' id='iaGo'>✨ Crear</button><button class='gris' id='iaTgCat'>📚 Elegir de la lista</button><button class='gris' id='iaTgMod'>⚡ Jugadas ya hechas</button><button class='gris' id='iaTgEj'>💡 Ejemplos</button></div>" +
       "<div id='iaBxCat' style='display:none'><div id='iaCatHost'></div></div>" +
       "<div id='iaBxMod' style='display:none'><div class='hint' style='font-size:13px;opacity:.75;margin:4px 0'>Ya dibujadas y revisadas, se abren al instante (sin IA):</div><div class='eg' id='iaMods'></div></div>" +
@@ -425,7 +426,7 @@
       var yt = $q("#iaYT") ? $q("#iaYT").value.trim() : "", ped = $q("#iaTxt").value.trim();
       if (yt && !ped) ped = "la jugada que se ve en el vídeo";
       if (ped.length < 6) { $q("#iaEst").textContent = "Escribe qué quieres."; return; }
-      var b = this, n = yt ? 1 : +$q("#iaN").value; b.disabled = true; $q("#iaEst").textContent = n > 1 ? "Preparando " + n + " propuestas distintas… (30-60 segundos)" : (yt ? "La IA de Google está viendo el vídeo… (puede tardar 1-2 minutos)" : "Pensando la jugada… (puede tardar medio minuto)");
+      var b = this, n = yt ? 1 : +$q("#iaN").value; b.disabled = true; $q("#iaEst").textContent = n > 1 ? "Preparando " + n + " propuestas distintas… (30-60 segundos)" : (yt ? "La IA de Google está viendo el vídeo… (puede tardar hasta 1-2 minutos)" : "Pensando la jugada… (puede tardar medio minuto)");
       try {
         var glo = await glosarioUsuario(), ejs = ejemplosPara(ped), op = { ejercicio: esEJ, defensa: $q("#iaDef").checked };
         var sis = REGLAS + (esEJ ? REGLAS_EJ : "") + GLOSARIO + (glo ? "\n# GLOSARIO DEL ENTRENADOR (manda sobre lo anterior)\n" + glo + "\n" : "") +
@@ -433,7 +434,7 @@
           (function () { var ms = modelosPara(ped); return ms.length ? "\n# MODELOS PROFESIONALES DE ESTA JUGADA (revisados por un entrenador: respeta su lógica de bloqueos y cortes y adáptala a lo que pide)\n" + JSON.stringify(ms.map(modeloLimpio)) + "\n" : ""; })();
         var base = (esEJ ? "Diseña este ejercicio: " : "Diseña esta jugada: ") + ped;
         var ENF = ["", "\n\nEnfoque de esta propuesta: la versión más clásica y segura, la que cualquier equipo sabría ejecutar.", "\n\nEnfoque de esta propuesta: una variante más agresiva o creativa, con otra primera opción o una lectura distinta de la defensa."];
-        if (yt) { var jv = sanear(leerJSON(await llamarVideo(sis + "\n# MODO VÍDEO: te paso un vídeo de baloncesto. Reproduce SOLO la jugada principal que se explica o se juega en él (la que pide el entrenador), con las posiciones de cada jugador/a en cada fase, y respeta el formato JSON de arriba. Si el vídeo muestra varias jugadas, elige la primera completa. Si hay rótulos o la explicación del entrenador, úsalos para los textos de cada fase.\n", base + " (Mira el vídeo y copia sus movimientos.)", yt)), op); cargarEnPizarra(jv); m.remove(); aviso2("✓ Copiada del vídeo. Compárala con el vídeo y corrige lo que haga falta."); return; }
+        if (yt) { var jv = sanear(leerJSON(await llamarVideo(sis + "\n# MODO VÍDEO: te paso un vídeo de baloncesto. Reproduce SOLO la jugada principal que se explica o se juega en él (la que pide el entrenador), con las posiciones de cada jugador/a en cada fase, y respeta el formato JSON de arriba. Si el vídeo muestra varias jugadas, elige la primera completa. Si hay rótulos o la explicación del entrenador, úsalos para los textos de cada fase.\n", base + " (Mira el vídeo y copia sus movimientos.)", yt, segs($q("#iaYD") && $q("#iaYD").value), segs($q("#iaYH") && $q("#iaYH").value))), op); cargarEnPizarra(jv); m.remove(); aviso2("✓ Copiada del vídeo. Compárala con el vídeo y corrige lo que haga falta."); return; }
         if (n === 1) { var j = sanear(leerJSON(await llamar(sis, base)), op); cargarEnPizarra(j); m.remove(); aviso2("✓ Listo. Revísala y ajusta lo que quieras antes de guardar."); return; }
         var res = await Promise.allSettled([0, 1, 2].map(function (i) { return llamar(sis, base + (i ? ENF[i] : "\n\nEnfoque de esta propuesta: la versión más clásica y segura.")).then(function (t) { return sanear(leerJSON(t), op); }); }));
         var ok = res.filter(function (r) { return r.status === "fulfilled"; }).map(function (r) { return r.value; });
