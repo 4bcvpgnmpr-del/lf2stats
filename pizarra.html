@@ -1275,8 +1275,9 @@ const CLIP_INI = "", CLIP_FIN = "";
 /* escudo del equipo dibujado en el suelo de la pista (como el logo pintado en la cancha) */
 function escudoSvg(j, opciones) {
   if (!j || !j.escudo || (opciones && (opciones.mini || opciones.interactivo)) || !/^(https?:|data:image)/i.test(j.escudo)) return "";
-  const t = 4.6 * S;
-  return `<image href="${String(j.escudo).replace(/"/g, "&quot;")}" x="${7.5 * S - t / 2}" y="${8.3 * S - t / 2}" width="${t}" height="${t}" opacity="0.4" preserveAspectRatio="xMidYMid meet" style="pointer-events:none"/>`;
+  const h = String(j.escudo).replace(/"/g, "&quot;"), una = (cx, cy, t, op) => `<image href="${h}" x="${cx * S - t * S / 2}" y="${cy * S - t * S / 2}" width="${t * S}" height="${t * S}" opacity="${op}" preserveAspectRatio="xMidYMid meet" style="pointer-events:none"/>`;
+  /* grande en el centro de la media pista (donde va el circulo central) y pequenos en los costados, lejos de la zona de juego */
+  return una(7.5, 12.6, 4.4, 0.45) + una(1.7, 11.6, 1.7, 0.4) + una(13.3, 11.6, 1.7, 0.4);
 }
 function svgPaso(j, i, opciones) {
   opciones = opciones || {};
