@@ -1483,9 +1483,10 @@ const kindCarp = (tipo, ruta) => { const m = carpMeta()[tipo + "|" + ruta] || {}
 const iconoCarp = (tipo, c, t) => { const u = escudoCarp(tipo, c.ruta); return u ? `<img src="${esc(u)}" alt="" style="height:${t}px;width:${t}px;object-fit:contain;display:block" referrerpolicy="no-referrer">` : SVG_CARPETA(t).replace("#e0602a", colorCarp(tipo, c.ruta)); };
 const extrasEquipo = (tipo, ruta) => {
   if (tipo !== "jugadas") return [];
-  const mc = carpMeta()[tipo + "|" + ruta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(ruta)); if (!nm) return [];
-  const igual = (q) => !!q && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
-  return (D.jugadas || []).filter(x => !ajena(x) && !(x.carpeta && enRama(x.carpeta, ruta)) && igual(calNorm((x.data && x.data.equipo) || "")));
+  const mc = carpMeta()[tipo + "|" + ruta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(ruta));
+  const igual = (q) => !!nm && !!q && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
+  /* una jugada puede estar «también» en otras carpetas (temas) además de su carpeta principal: data.tambien */
+  return (D.jugadas || []).filter(x => !ajena(x) && !(x.carpeta && enRama(x.carpeta, ruta)) && (igual(calNorm((x.data && x.data.equipo) || "")) || ((x.data && x.data.tambien) || []).some(t => enRama(String(t), ruta))));
 };
 const elemsCarp = (tipo, ruta) => (D[tipo] || []).filter(x => !ajena(x) && x.carpeta && enRama(x.carpeta, ruta)).concat(extrasEquipo(tipo, ruta)).filter(x => !fx.temp || (x.data && x.data.temporada) === fx.temp).sort((a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
 let INS_N = 0;
@@ -1643,7 +1644,7 @@ function pintarCarpetas(v, tipo) {
   if ($("bNuevo")) $("bNuevo").onclick = () => nuevoElemento(tipo);
   if ($("bPartido")) $("bPartido").onclick = abrirPartido;
   if ($("bIA")) $("bIA").onclick = () => abrirEditor(null, tipo, true);
-  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(tipo === "jugadas" ? [["⬆ Importar jugadas (archivo)", () => importarJugadasArchivo(carpeta)]] : []), ...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => preguntar(carpeta ? "Nueva subcarpeta en «" + ultimo(carpeta) + "»" : "Nueva carpeta", "Nombre", "", async (n) => { n = limpiaNombre(n); const ruta = (carpeta ? carpeta + "/" : "") + n; if (!n || !await guardarFila("carpetas", { tipo, nombre: ruta })) return; if (partir && KIND_VER !== "todo") { await guardarCarpMeta(tipo + "|" + ruta, { k: KIND_VER }); aviso(KIND_VER === "e" ? "Carpeta creada como equipo" : "Carpeta creada como tema"); } await cargarTodo(); pintar(); })]]);
+  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(tipo === "jugadas" ? [["⬆ Importar jugadas (archivo)", () => importarJugadasArchivo(carpeta)]] : []), ...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => nuevaCarpetaTipo(tipo, carpeta, partir ? KIND_VER : "todo")]]);
   if ($("sNo")) $("sNo").onclick = () => { seleccion.clear(); redib(); };
   const selItems = () => D[tipo].filter(x => seleccion.has(x.id) && !ajena(x));
   if ($("sTag")) $("sTag").onclick = () => editarTags(tipo, selItems());
@@ -1935,7 +1936,7 @@ function opcionesElemento(tipo, x) {
   if (tipo === "jugadas" && !SOY_AYU && D.comparte && puedeEscribir && !OFFLINE) o.push(["👥 Compartir con ayudantes…", () => compartirAyudantes("jugada", x.id, x.nombre)]);
   if (dib) o.push(["⬇ Descargar PDF", () => pdfElemento(tipo, x)]);
   if (dib && puedeEscribir && !OFFLINE) o.push(["🌍 Publicar en la comunidad…", () => comPublicar(tipo, x)]);
-  o.push(["🏷 Etiquetas…", () => editarTags(tipo, [x])], ["-"], ["📁 Mover a carpeta…", () => moverACarpeta(tipo, [x])], ["⧉ Copiar", () => duplicar(tipo, x)], ["-"], ["🗑 Eliminar", () => borrarElemento(tipo, x), "pel"]);
+  o.push(["🏷 Etiquetas…", () => editarTags(tipo, [x])], ["-"], ["📁 Mover a carpeta…", () => moverACarpeta(tipo, [x])], ...(tipo === "jugadas" && !ajena(x) ? [["📌 Añadir también a otra carpeta…", () => tambienEnCarpetas(x)]] : []), ["⧉ Copiar", () => duplicar(tipo, x)], ["-"], ["🗑 Eliminar", () => borrarElemento(tipo, x), "pel"]);
   return o;
 }
 async function moverCarpeta(tipo, de, a) {
@@ -2272,6 +2273,42 @@ window.addEventListener("message", (ev) => {
 });
 
 
+/* ------------ nueva carpeta: ¿equipo o tema? ------------ */
+function nuevaCarpetaTipo(tipo, carpeta, kindSug) {
+  const pregunta = tipo === "jugadas" && !carpeta;   /* las subcarpetas no preguntan */
+  const m = ventana(`<h3>${carpeta ? "Nueva subcarpeta en «" + esc(ultimo(carpeta)) + "»" : "Nueva carpeta"}</h3><label>Nombre</label><input id="ncN" placeholder="Ej.: Alba Berlin, Bloqueos directos…">
+    ${pregunta ? `<label style="display:block;margin-top:12px;font-weight:700">¿Qué es?</label>
+    <div class="lista-sel"><label class="it"><input type="radio" name="ncK" value="e" ${kindSug === "e" ? "checked" : ""}><span>🛡 <b>Equipo</b> · reúne también las jugadas cuyo equipo se llama igual</span></label>
+    <label class="it"><input type="radio" name="ncK" value="t" ${kindSug !== "e" ? "checked" : ""}><span>📁 <b>Tema</b> · una jugada puede estar en varios temas</span></label></div>` : ""}
+    <div class="pie-m"><button class="gris" id="ncC">Cancelar</button><button class="naranja" id="ncA">Crear</button></div>`);
+  const inp = $("ncN"); inp.focus();
+  const ok = async () => {
+    const n = limpiaNombre(inp.value.trim()); if (!n) return;
+    const k = pregunta ? (m.querySelector('input[name="ncK"]:checked') || {}).value : "";
+    cerrarVentana(); const ruta = (carpeta ? carpeta + "/" : "") + n;
+    if (!await guardarFila("carpetas", { tipo, nombre: ruta })) return;
+    if (k) { await guardarCarpMeta(tipo + "|" + ruta, { k }); aviso(k === "e" ? "Carpeta creada como equipo" : "Carpeta creada como tema"); }
+    await cargarTodo(); pintar();
+  };
+  $("ncA").onclick = ok; $("ncC").onclick = cerrarVentana; inp.addEventListener("keydown", (e) => { if (e.key === "Enter") ok(); });
+}
+/* ------------ una jugada «también» en otras carpetas ------------ */
+function tambienEnCarpetas(x) {
+  const act = new Set((x.data && x.data.tambien) || []);
+  const cs = rutasCarpetas("jugadas").map(c => c.nombre).filter(r => r !== (x.carpeta || "")).sort((a, b) => a.localeCompare(b, "es"));
+  if (!cs.length) { aviso("Primero crea alguna carpeta."); return; }
+  const m = ventana(`<h3>📌 «${esc(x.nombre)}» también en…</h3><p class="peq" style="margin:0 0 8px">Sigue estando en su carpeta ${x.carpeta ? "«" + esc(x.carpeta) + "»" : "principal"}; además saldrá en las que marques (sin copiarla).</p>
+    <div class="lista-sel">${cs.map((r, i) => `<label class="it"><input type="checkbox" data-r="${i}" ${act.has(r) ? "checked" : ""}><span>${kindCarp("jugadas", r) === "e" ? "🛡" : "📁"} ${esc(r)}</span></label>`).join("")}</div>
+    <div class="pie-m"><button class="gris" id="tbC">Cancelar</button><button class="naranja" id="tbG">Guardar</button></div>`);
+  $("tbC").onclick = cerrarVentana;
+  $("tbG").onclick = async () => {
+    const sel = [...m.querySelectorAll("input[data-r]:checked")].map(i => cs[Number(i.dataset.r)]); cerrarVentana();
+    const d = clonar(x.data || {}); if (sel.length) d.tambien = sel; else delete d.tambien;
+    const { error } = await nube.from("jugadas").update({ data: d }).eq("id", x.id);
+    if (error) { aviso("No se pudo guardar: " + error.message); return; }
+    aviso(sel.length ? "Listo: también sale en " + sel.length + " carpeta(s)" : "Quitada de las otras carpetas"); await cargarTodo(); pintar();
+  };
+}
 /* ------------ importar jugadas desde un archivo .json (de la pizarra o enviado por Claude) ------------ */
 function importarJugadasArchivo(carp) {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json";
