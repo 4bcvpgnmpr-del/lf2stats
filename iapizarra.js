@@ -254,6 +254,16 @@
     var res = d.resultados || []; if (res.some(function (x) { return idYT(x.url); })) cacheVid(consulta, res.filter(function (x) { return idYT(x.url); }));
     var conV = res.filter(function (x) { return idYT(x.url); }); return conV.length ? conV : res;
   }
+  /* búsqueda GRATIS en YouTube (sin IA): tú eliges el vídeo */
+  async function buscarYT(q) {
+    var gu = cacheVid("yt:" + q); if (gu && gu.length) return gu;
+    var t = await token(); if (!t) throw new Error("Entra con tu cuenta");
+    var r = await fetch(WORKER_IA.replace(/\/+$/, "") + "/ytbuscar", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ q: q }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (r.status === 404) throw new Error("Falta actualizar el Worker de Cloudflare (pega el ia-worker.js nuevo)");
+    if (!r.ok) throw new Error(d.error || ("Error " + r.status));
+    var res = d.resultados || []; if (res.length) cacheVid("yt:" + q, res); return res;
+  }
   var FILA_VID = "_videos_jugadas", CLAVE_VID = "sf_videos_jugadas";
   async function guardarVideo(x, jugada) {
     var lista = [];
@@ -292,13 +302,22 @@
   }
   function catalogo() {
     var v = document.createElement("div"); v.id = "iaCat"; v.style.cssText = "position:fixed;inset:0;z-index:9100;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:12px";
-    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:1000px;max-height:96vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Vídeos de jugadas</h3><div style='opacity:.7;font-size:13px;margin-bottom:8px'>Elige un nombre o escribe otro. La IA busca vídeos donde un entrenador la explica.</div><div style='margin-bottom:8px'><button class='naranja' id='iaGd'>⭐ Mis vídeos guardados</button></div><div id='iaCh'></div><div id='iaCr' style='margin-top:14px'></div><div style='margin-top:12px'><button class='gris' id='iaCx'>Cerrar</button></div></div>";
+    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:1000px;max-height:96vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Vídeos de jugadas</h3><div style='opacity:.7;font-size:13px;margin-bottom:8px'>Escribe lo que quieras ver y pulsa Buscar: salen los vídeos de YouTube y eliges tú (gratis, sin IA). Debajo, nombres de jugadas para buscar con un toque.</div><div style='display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap'><input id='iaYq' type='search' placeholder='Ej.: flex offense, saque de fondo, defensa zona 2-3…' style='flex:1;min-width:200px;padding:11px 12px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;font:inherit;font-size:15px'><button class='naranja' id='iaYb'>🔎 Buscar</button></div><div id='iaPl'></div><div id='iaCr' style='margin:4px 0 14px'></div><div style='margin-bottom:8px'><button class='naranja' id='iaGd'>⭐ Mis vídeos guardados</button> <span style='opacity:.7;font-size:13px'>o elige una jugada:</span></div><div id='iaCh'></div><div style='margin-top:12px'><button class='gris' id='iaCx'>Cerrar</button></div></div>";
     document.body.appendChild(v); v.querySelector("#iaCx").onclick = function () { v.remove(); };
-    function buscar(nombre, en) {
-      var r = v.querySelector("#iaCr"); r.innerHTML = "<div style='opacity:.8'>Buscando vídeos de «" + e(nombre) + "»… (20-40 segundos)</div><div id='iaCg' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px'></div>"; r.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      buscarVideos(en + " basketball play breakdown explained coach whiteboard").then(function (L) { r.firstChild.textContent = L.length ? "Vídeos de «" + nombre + "»" : ""; pintaVideos(r.querySelector("#iaCg"), L, nombre); }).catch(function (x) { r.firstChild.textContent = "No salió: " + (x && x.message || x); });
+    function buscar(nombre, en, ia) {
+      var r = v.querySelector("#iaCr"), q = v.querySelector("#iaYq"); if (q && !ia) q.value = en;
+      r.innerHTML = "<div id='iaCt' style='opacity:.8'>" + (ia ? "La IA está buscando «" + e(nombre) + "»… (20-40 segundos, gasta crédito)" : "Buscando «" + e(nombre) + "» en YouTube…") + "</div><div id='iaCg' style='display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:10px'></div>"; r.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      var ct = function () { return r.querySelector("#iaCt"); };
+      var p = ia ? buscarVideos(en + " basketball play breakdown explained coach whiteboard") : buscarYT(en);
+      p.then(function (L) {
+        ct().innerHTML = (L.length ? "<b>" + L.length + " vídeos para «" + e(nombre) + "»</b> · toca la imagen para verlo aquí" : "") + (ia ? "" : " <button class='gris' id='iaIA' style='margin-left:8px;font-size:12px' title='Gasta crédito de la API'>🤖 Probar con IA (gasta)</button>");
+        var bi = ct().querySelector("#iaIA"); if (bi) bi.onclick = function () { buscar(nombre, en, true); };
+        pintaVideos(r.querySelector("#iaCg"), L, nombre);
+      }).catch(function (x) { ct().textContent = "No salió: " + (x && x.message || x); });
     }
-    montarCat(v.querySelector("#iaCh"), buscar);
+    var lanzar = function () { var q = v.querySelector("#iaYq").value.trim(); if (q.length > 1) buscar(q, q); };
+    v.querySelector("#iaYb").onclick = lanzar; v.querySelector("#iaYq").onkeydown = function (ev) { if (ev.key === "Enter") lanzar(); };
+    montarCat(v.querySelector("#iaCh"), function (n, en) { buscar(n, en + " basketball play"); });
     v.querySelector("#iaGd").onclick = async function () {
       var r = v.querySelector("#iaCr"), lista = [], aviso_ = "";
       try { lista = JSON.parse(localStorage.getItem(CLAVE_VID) || "[]") || []; } catch (z) { lista = []; }
@@ -307,7 +326,7 @@
         try { var q = await nube.from("archivos").select("nombre").eq("id", FILA_VID).limit(1); if (q.error) aviso_ = "No pude leer tu cuenta: " + q.error.message; else if (q.data && q.data[0]) { ((JSON.parse(q.data[0].nombre) || {}).l || []).forEach(function (y) { if (!lista.some(function (z) { return z.url === y.url; })) lista.push(y); }); } else aviso_ = "En tu cuenta todavía no hay ninguno guardado."; } catch (z) { aviso_ = "No pude leer tu cuenta: " + (z && z.message || z); }
       }
       r.innerHTML = "<div style='font-weight:700;margin-bottom:6px'>⭐ Guardados: " + lista.length + " <span style='font-weight:400;opacity:.7'>(en este aparato: " + nl + ")</span></div>" + (aviso_ ? "<div style='color:#b3261e;margin-bottom:6px'>" + e(aviso_) + "</div>" : "") +
-        "<input id='iaGq' type='search' placeholder='Buscar por nombre: flex, BLOB…' style='width:100%;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;margin-bottom:10px'><div id='iaGg' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px'></div>";
+        "<input id='iaGq' type='search' placeholder='Buscar por nombre: flex, BLOB…' style='width:100%;padding:10px;border-radius:10px;border:1px solid var(--wood-line,#ccc);background:transparent;color:inherit;margin-bottom:10px'><div id='iaGg' style='display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px'></div>";
       var nn2 = function (t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
       var pinta2 = function () { var f = nn2(r.querySelector("#iaGq").value); pintaVideos(r.querySelector("#iaGg"), lista.filter(function (x) { return !f || nn2(x.titulo + " " + x.jugada + " " + x.fuente).indexOf(f) >= 0; }), ""); };
       r.querySelector("#iaGq").oninput = pinta2; pinta2();
@@ -315,23 +334,37 @@
   }
   function verVideos(consulta, jugada) {
     var v = document.createElement("div"); v.id = "iaVideos"; v.style.cssText = "position:fixed;inset:0;z-index:270;background:rgba(15,23,35,.85);display:flex;align-items:center;justify-content:center;padding:14px";
-    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:900px;max-height:94vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Cómo se juega en partidos reales</h3><div style='opacity:.7;font-size:13px;margin-bottom:10px'>Búsqueda: " + e(consulta) + "</div><div id='iaVL' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px'><div style='opacity:.8'>Buscando en internet… (20-40 segundos)</div></div><div style='margin-top:12px'><button class='gris' id='iaVX'>Cerrar</button></div></div>";
+    v.innerHTML = "<div class='caja' style='background:var(--white,#fff);color:var(--ink,#1b2430);border-radius:16px;width:100%;max-width:900px;max-height:94vh;overflow:auto;padding:16px'><h3 style='font-family:Archivo Black,sans-serif;font-weight:400;font-size:18px;margin:0 0 4px'>🎥 Cómo se juega en partidos reales</h3><div style='opacity:.7;font-size:13px;margin-bottom:10px'>Búsqueda: " + e(consulta) + "</div><div id='iaPl'></div><div id='iaVL'><div style='opacity:.8'>Buscando…</div></div><div style='margin-top:12px'><button class='gris' id='iaVX'>Cerrar</button></div></div>";
     document.body.appendChild(v); v.querySelector("#iaVX").onclick = function () { v.remove(); };
-    buscarVideos(consulta).then(function (L) { pintaVideos(v.querySelector("#iaVL"), L, jugada || consulta); }).catch(function (x) { v.querySelector("#iaVL").innerHTML = "<div>No salió: " + e(x && x.message || x) + "</div>"; });
+    var lista = v.querySelector("#iaVL");
+    function ir(ia) {
+      lista.innerHTML = "<div style='opacity:.8'>" + (ia ? "La IA está buscando… (20-40 s, gasta crédito)" : "Buscando en YouTube…") + "</div>";
+      (ia ? buscarVideos(consulta) : buscarYT(consulta)).then(function (L) {
+        var g = document.createElement("div"); g.style.cssText = "display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px";
+        lista.innerHTML = ia ? "" : "<div style='margin-bottom:8px'><button class='gris' id='iaIA2' style='font-size:12px'>🤖 Probar con IA (gasta)</button></div>"; lista.appendChild(g);
+        var bi = lista.querySelector("#iaIA2"); if (bi) bi.onclick = function () { ir(true); };
+        pintaVideos(g, L, jugada || consulta);
+      }).catch(function (x) { lista.innerHTML = "<div>No salió: " + e(x && x.message || x) + "</div>"; });
+    }
+    ir(false);
   }
   function pintaVideos(box, L, jugada) {
     if (!L.length) { box.innerHTML = "<div>No he encontrado vídeos. Prueba con otro nombre de la jugada.</div>"; return; }
     box.innerHTML = ""; L.forEach(function (x) {
       var id = idYT(x.url), seguro = /^https:\/\//.test(String(x.url || "")), d = document.createElement("div");
-      d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
-      d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span></div>" : "") +
-        "<b style='font-size:14px'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e(x.fuente || "") + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") + (x.explicacion ? "<details style='font-size:12.5px;opacity:.85'><summary>Cómo se juega según esta página</summary>" + e(x.explicacion) + "</details>" : "") +
-        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='gris' data-g>⭐ Guardar en Centro de vídeo</button><button class='gris' data-ok title='Me sirve: buscaré más de este canal'>👍 Me sirve</button><button class='gris' data-no title='No sirve: no te lo volveré a enseñar'>👎 No sirve</button></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
+      d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(127,127,127,.04)";
+      d.innerHTML = (id ? "<div class='mv' style='position:relative;aspect-ratio:16/9;background:#000 url(https://i.ytimg.com/vi/" + id + "/hqdefault.jpg) center/cover;border-radius:8px;cursor:pointer'><span style='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:42px;color:#fff;text-shadow:0 2px 8px #000'>▶</span>" + (x.dur ? "<span style='position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.82);color:#fff;font-size:12px;font-weight:700;padding:1px 6px;border-radius:5px'>" + e(x.dur) + "</span>" : "") + "</div>" : "") +
+        "<b style='font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden'>" + e(x.titulo || x.url) + "</b><div style='font-size:12px;opacity:.7'>" + e([x.fuente, x.vistas, x.fecha].filter(Boolean).join(" · ")) + "</div>" + (x.porque ? "<div style='font-size:13px;opacity:.85'>" + e(x.porque) + "</div>" : "") + (x.explicacion ? "<details style='font-size:12.5px;opacity:.85'><summary>Cómo se juega según esta página</summary>" + e(x.explicacion) + "</details>" : "") +
+        "<div style='display:flex;gap:6px;flex-wrap:wrap'><button class='gris' data-g>⭐ Guardar en Centro de vídeo</button>" + (x.porque ? "<button class='gris' data-ok title='Me sirve: buscaré más de este canal'>👍 Me sirve</button>" : "") + "<button class='gris' data-no title='No sirve: no te lo volveré a enseñar'>👎 No sirve</button></div>" + (seguro ? "<a href='" + e(x.url) + "' target='_blank' rel='noopener noreferrer' style='font-weight:700;color:#d9531e'>Abrir en una pestaña nueva ↗</a>" : "");
       box.appendChild(d);
-      d.querySelector("[data-ok]").onclick = function (ev) { votar(x, true); ev.target.textContent = "✓ Anotado"; ev.target.disabled = true; };
+      var bok = d.querySelector("[data-ok]"); if (bok) bok.onclick = function (ev) { votar(x, true); ev.target.textContent = "✓ Anotado"; ev.target.disabled = true; };
       d.querySelector("[data-no]").onclick = function () { votar(x, false); d.style.display = "none"; };
       var gb = d.querySelector("[data-g]"); gb.onclick = function () { gb.disabled = true; gb.textContent = "Guardando…"; guardarVideo(x, jugada).then(function (r) { gb.textContent = r === "ya" ? "✓ Ya estaba guardado" : r === "local" ? "⚠ Guardado solo en este navegador (no estás con tu cuenta)" : "✓ Guardado en tu cuenta"; }).catch(function (z) { gb.disabled = false; gb.textContent = "No se guardó: " + (z && z.message || z); }); };
-      var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () { mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
+      var mv = d.querySelector(".mv"); if (mv) mv.onclick = function () {
+        var cj = box.closest(".caja"), pl = cj && cj.querySelector("#iaPl");
+        if (!pl && cj) { pl = document.createElement("div"); pl.id = "iaPl"; var h3 = cj.querySelector("h3"); h3.parentNode.insertBefore(pl, h3.nextSibling); }
+        if (pl) { pl.innerHTML = "<div style='position:sticky;top:0;z-index:2;background:var(--white,#fff);padding:6px 0 10px'><iframe style='display:block;margin:0 auto;width:min(100%,calc(40vh * 16 / 9));aspect-ratio:16/9;border:0;border-radius:10px;background:#000' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe><div style='display:flex;gap:8px;align-items:center;margin-top:6px'><b style='font-size:14px;flex:1'>" + e(x.titulo || "") + "</b><button class='gris' data-cp>✕ Cerrar vídeo</button></div></div>"; pl.querySelector("[data-cp]").onclick = function () { pl.innerHTML = ""; }; pl.scrollIntoView({ behavior: "smooth", block: "nearest" }); return; }
+        mv.outerHTML = "<iframe style='width:100%;aspect-ratio:16/9;border:0;border-radius:8px' src='https://www.youtube.com/embed/" + id + "?autoplay=1' allow='autoplay; encrypted-media; picture-in-picture' allowfullscreen></iframe>"; };
     });
   }
   async function glosarioUsuario() {
@@ -418,7 +451,7 @@
     caja.innerHTML = "<h3>Elige la que más te guste</h3><div class='hint' style='opacity:.7;font-size:13px;margin-bottom:8px'>Pulsa «Ver animada» para verla moverse. «Usar esta» la abre en la pizarra para retocarla.</div><div id='iaOps' style='display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px'></div><div class='fi'><button class='gris' id='iaVolver'>Cerrar</button></div>";
     var cont = caja.querySelector("#iaOps");
     lista.forEach(function (j, i) {
-      var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px";
+      var d = document.createElement("div"); d.style.cssText = "border:1px solid var(--wood-line,#ccc);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:rgba(127,127,127,.04)";
       var mini = ""; try { mini = svgPaso(normalizar(JSON.parse(JSON.stringify(j))), 0, {}); } catch (x) { mini = ""; }
       d.innerHTML = "<b>" + e(String.fromCharCode(65 + i)) + " · " + e(j.nombre) + "</b><div class='pv' style='background:#d9b98a;border-radius:8px;overflow:hidden;line-height:0'>" + mini + "</div><div style='font-size:13px;opacity:.85'>" + e(j.notas) + "</div><div style='font-size:12px;opacity:.6'>" + j.pasos.length + " pasos</div><div class='fi' style='margin:0'><button class='gris' data-v>▶ Ver animada</button><button class='gris' data-w>🎥 Vídeos</button><button class='gris' data-s>💾 Guardar</button><button class='naranja' data-u>Usar esta</button></div>";
       cont.appendChild(d);
