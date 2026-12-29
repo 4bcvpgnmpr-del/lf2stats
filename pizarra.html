@@ -1548,6 +1548,76 @@ function pintarInclinada(cx, img, W, Hd, ang) {
 }
 
 /* exporta "Los dos": el video de referencia arriba y la jugada animada debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
+/* Convierte el MP4 "a trozos" que graba el navegador en un MP4 normal con su duracion (Instagram lo necesita). Si algo falla, se devuelve el original. */
+function arreglarMp4(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const nom = (o) => String.fromCharCode(u8[o + 4], u8[o + 5], u8[o + 6], u8[o + 7]);
+  const hijos = (ini, fin) => { const r = []; let o = ini; while (o + 8 <= fin) { let sz = dv.getUint32(o), h = 8; if (sz === 1) { sz = Number(dv.getBigUint64(o + 8)); h = 16; } else if (sz === 0) sz = fin - o; if (sz < h || o + sz > fin) break; r.push({ t: nom(o), o, h, e: o + sz }); o += sz; } return r; };
+  const hallar = (b, t) => hijos(b.o + b.h, b.e).find(x => x.t === t);
+  const U32 = (n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  const cat = (arr) => { let n = 0; arr.forEach(a => n += a.length); const r = new Uint8Array(n); let o = 0; arr.forEach(a => { r.set(a, o); o += a.length; }); return r; };
+  const caja = (t, ...p) => { const c = cat(p); return cat([Uint8Array.from(U32(c.length + 8)), Uint8Array.from([...t].map(ch => ch.charCodeAt(0))), c]); };
+  const crudo = (b) => u8.slice(b.o, b.e);
+  const top = hijos(0, u8.length), moov = top.find(b => b.t === "moov"), ftyp = top.find(b => b.t === "ftyp");
+  if (!moov || !ftyp || !top.some(b => b.t === "moof")) return buf;   /* ya es un mp4 normal */
+  const trexD = {}; const mvex = hallar(moov, "mvex");
+  if (mvex) hijos(mvex.o + mvex.h, mvex.e).filter(b => b.t === "trex").forEach(b => { const c = b.o + b.h; trexD[dv.getUint32(c + 4)] = { dur: dv.getUint32(c + 12), size: dv.getUint32(c + 16), fl: dv.getUint32(c + 20) }; });
+  const pistas = {};
+  hijos(moov.o + moov.h, moov.e).filter(b => b.t === "trak").forEach(tk => {
+    const tkhd = hallar(tk, "tkhd"), mdia = hallar(tk, "mdia"), mdhd = hallar(mdia, "mdhd"), hdlr = hallar(mdia, "hdlr"), minf = hallar(mdia, "minf"), stbl = hallar(minf, "stbl"), stsd = hallar(stbl, "stsd");
+    const v = u8[tkhd.o + tkhd.h], id = dv.getUint32(tkhd.o + tkhd.h + (v ? 20 : 12)), mv = u8[mdhd.o + mdhd.h], ts = dv.getUint32(mdhd.o + mdhd.h + (mv ? 20 : 12));
+    const otros = hijos(minf.o + minf.h, minf.e).filter(b => b.t !== "stbl");
+    pistas[id] = { id, tkhd, mdhd, hdlr, otros, stsd, ts, mv, v, s: [], vid: u8[hdlr.o + hdlr.h + 8] === 118 };
+  });
+  /* muestras de cada trozo (moof) */
+  top.filter(b => b.t === "moof").forEach(mf => {
+    hijos(mf.o + mf.h, mf.e).filter(b => b.t === "traf").forEach(tf => {
+      const ch = hijos(tf.o + tf.h, tf.e), th = ch.find(b => b.t === "tfhd"), td = ch.find(b => b.t === "tfdt"), c = th.o + th.h, fl = dv.getUint32(c) & 0xffffff, id = dv.getUint32(c + 4), P = pistas[id], D = trexD[id] || { dur: 0, size: 0, fl: 0 };
+      let q = c + 8, base = mf.o, dd = D.dur, ds = D.size, df = D.fl;
+      if (fl & 1) { base = Number(dv.getBigUint64(q)); q += 8; } if (fl & 2) q += 4; if (fl & 8) { dd = dv.getUint32(q); q += 4; } if (fl & 16) { ds = dv.getUint32(q); q += 4; } if (fl & 32) { df = dv.getUint32(q); q += 4; }
+      let dts = td ? (u8[td.o + td.h] ? Number(dv.getBigUint64(td.o + td.h + 4)) : dv.getUint32(td.o + td.h + 4)) : (P.s.length ? P.s[P.s.length - 1].dts + P.s[P.s.length - 1].dur : 0), ptr = base;
+      ch.filter(b => b.t === "trun").forEach(tr => {
+        const r = tr.o + tr.h, f = dv.getUint32(r) & 0xffffff, n = dv.getUint32(r + 4); let z = r + 8, pf = null;
+        if (f & 1) { ptr = base + dv.getInt32(z); z += 4; } if (f & 4) { pf = dv.getUint32(z); z += 4; }
+        for (let k = 0; k < n; k++) {
+          let dur = dd, size = ds, sf = (k === 0 && pf !== null) ? pf : df, cts = 0;
+          if (f & 0x100) { dur = dv.getUint32(z); z += 4; } if (f & 0x200) { size = dv.getUint32(z); z += 4; } if (f & 0x400) { sf = dv.getUint32(z); z += 4; } if (f & 0x800) { cts = dv.getInt32(z); z += 4; }
+          P.s.push({ dts, dur, size, cts, sync: !(sf & 0x10000), off: ptr }); dts += dur; ptr += size;
+        }
+      });
+    });
+  });
+  const ids = Object.keys(pistas).map(Number), todas = [];
+  ids.forEach(id => { const P = pistas[id]; if (!P.s.length) throw new Error("pista vacia"); const u = P.s[P.s.length - 1]; if (!u.dur && P.s.length > 1) u.dur = P.s[P.s.length - 2].dur; P.s.forEach(m => todas.push({ P, m, t: m.dts / P.ts })); });
+  todas.sort((a, b) => a.t - b.t || a.P.id - b.P.id);
+  const datos = cat(todas.map(x => u8.subarray(x.m.off, x.m.off + x.m.size)));
+  const mvhd = hallar(moov, "mvhd"), mvv = u8[mvhd.o + mvhd.h], mvTs = dv.getUint32(mvhd.o + mvhd.h + (mvv ? 20 : 12));
+  const durS = Math.max(...ids.map(id => { const P = pistas[id], u = P.s[P.s.length - 1]; return (u.dts + u.dur) / P.ts; }));
+  const parche = (b, v, posV0, posV1, valor, ancho64) => { const c = crudo(b), d = new DataView(c.buffer); if (v) d.setBigUint64(b.h + posV1, BigInt(valor)); else d.setUint32(b.h + posV0, valor); return c; };
+  const construir = (baseMdat) => {
+    const trs = ids.map(id => {
+      const P = pistas[id], u = P.s[P.s.length - 1], durM = u.dts + u.dur;
+      const idx = []; todas.forEach((x, i) => { if (x.P === P) idx.push(i); });
+      const stts = []; P.s.forEach(m => { const l = stts[stts.length - 1]; if (l && l[1] === m.dur) l[0]++; else stts.push([1, m.dur]); });
+      const sync = []; P.s.forEach((m, i) => { if (m.sync) sync.push(i + 1); });
+      const hayCts = P.s.some(m => m.cts !== 0);
+      const pos = []; let acc = baseMdat; const offs = new Map(); todas.forEach((x, i) => { offs.set(i, acc); acc += x.m.size; });
+      const stbl = caja("stbl", crudo(P.stsd),
+        caja("stts", Uint8Array.from([0, 0, 0, 0, ...U32(stts.length), ...stts.flatMap(e => [...U32(e[0]), ...U32(e[1])])])),
+        hayCts ? caja("ctts", Uint8Array.from([1, 0, 0, 0, ...U32(P.s.length), ...P.s.flatMap(m => [...U32(1), ...U32(m.cts >>> 0)])])) : new Uint8Array(0),
+        (P.vid && sync.length < P.s.length) ? caja("stss", Uint8Array.from([0, 0, 0, 0, ...U32(sync.length), ...sync.flatMap(n => U32(n))])) : new Uint8Array(0),
+        caja("stsc", Uint8Array.from([0, 0, 0, 0, ...U32(1), ...U32(1), ...U32(1), ...U32(1)])),
+        caja("stsz", Uint8Array.from([0, 0, 0, 0, ...U32(0), ...U32(P.s.length), ...P.s.flatMap(m => U32(m.size))])),
+        caja("stco", Uint8Array.from([0, 0, 0, 0, ...U32(idx.length), ...idx.flatMap(i => U32(offs.get(i)))])));
+      const tkhd = parche(P.tkhd, P.v, 20, 28, Math.round(durM / P.ts * mvTs)), mdhd = parche(P.mdhd, P.mv, 16, 24, durM);
+      return caja("trak", tkhd, caja("mdia", mdhd, crudo(P.hdlr), caja("minf", ...P.otros.map(crudo), stbl)));
+    });
+    return caja("moov", parche(mvhd, mvv, 16, 24, Math.round(durS * mvTs)), ...trs);
+  };
+  const f = crudo(ftyp); let m = construir(0); m = construir(f.length + m.length + 8);
+  return cat([f, m, caja("mdat", datos)]);
+}
+
 async function exportarDos(jug, url, dur, ang) {
   ang = ang || 0;
   const ov = document.createElement("div");
@@ -1617,7 +1687,8 @@ async function exportarDos(jug, url, dur, ang) {
     if (cancelado) { try { detAnim(); } catch (e) { /* nada */ } }
     await new Promise(r => setTimeout(r, 300)); dibujar(); rec.stop(); await parado; limpiar();
     if (cancelado) { ov.remove(); aviso("Exportación cancelada"); return; }
-    const ext = /mp4/.test(tipo) ? "mp4" : "webm", blob = new Blob(trozos, { type: tipo.split(";")[0] });
+    const ext = /mp4/.test(tipo) ? "mp4" : "webm"; let blob = new Blob(trozos, { type: tipo.split(";")[0] });
+    if (ext === "mp4") { try { blob = new Blob([arreglarMp4(await blob.arrayBuffer())], { type: "video/mp4" }); } catch (e) { /* se queda el original */ } }
     const href = URL.createObjectURL(blob), nombre = ((jug.nombre || "jugada").replace(/[^\w\- ]+/g, "").trim() || "jugada") + " + video." + ext;
     msg('✅ Listo<video src="' + href + '" controls playsinline style="max-width:min(92vw,480px);max-height:55vh;border-radius:10px;background:#000"></video>'
       + '<a id="exdD" href="' + href + '" download="' + esc(nombre) + '" style="' + BTN + '">⬇ Descargar el video</a>'
