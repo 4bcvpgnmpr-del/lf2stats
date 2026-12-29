@@ -1545,7 +1545,7 @@ function pintarInclinada(cx, img, W, Hd, ang) {
   }
 }
 
-/* exporta "Los dos": la jugada animada arriba y el video de referencia debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
+/* exporta "Los dos": el video de referencia arriba y la jugada animada debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
 async function exportarDos(jug, url, dur, ang) {
   ang = ang || 0;
   const ov = document.createElement("div");
@@ -1584,8 +1584,8 @@ async function exportarDos(jug, url, dur, ang) {
     await new Promise(r => setTimeout(r, 150));
     let animOk = false;
     const dibujar = () => {
-      cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) pintarInclinada(cx, imgPlay, W, H, ang); else cx.drawImage(imgPlay, 0, 0, W, H); }
-      cx.fillStyle = "#000"; cx.fillRect(0, H, W, HV); try { cx.drawImage(vid, 0, H, W, HV); } catch (e) { /* nada */ }
+      cx.fillStyle = "#000"; cx.fillRect(0, 0, W, HV); try { cx.drawImage(vid, 0, 0, W, HV); } catch (e) { /* nada */ }
+      cx.save(); cx.translate(0, HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) pintarInclinada(cx, imgPlay, W, H, ang); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
     };
     dibujar();
     try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
@@ -2344,14 +2344,14 @@ function crearVisor(ids, dur) {
         if (m === "pista") cajaV.innerHTML = videosHtml(v.j);
         else { const x = vids[v.vsel || 0] || vids[0]; cajaV.innerHTML = `<div class="un-video">${videoHtml(x.url)}</div>`; }
       }
-      [...cont.children].forEach(el => { el.style.order = m === "ambos" ? (el.id === ids.titulo ? 0 : (el.classList.contains("vmodo") || el.classList.contains("vopc")) ? 1 : el === pista ? 2 : el.classList.contains("reprod") ? 3 : el === cajaV ? 4 : 5) : ""; });
+      [...cont.children].forEach(el => { el.style.order = m === "ambos" ? (el.id === ids.titulo ? 0 : (el.classList.contains("vmodo") || el.classList.contains("vopc")) ? 1 : el === cajaV ? 2 : el === pista ? 3 : el.classList.contains("reprod") ? 4 : 5) : ""; });
       if (m !== "pista") { const mv = cajaV.querySelector("video,iframe"); void mv; }
     };
     const aplicarIncl = () => { const g = inclGuardada(); cont.classList.toggle("incl", g > 0); cont.style.setProperty("--incl", g + "deg"); cont.style.setProperty("--is", String({ 0: 1, 25: 1.1, 38: 1.25, 50: 1.5 }[g] || 1)); }; aplicarIncl();
     v.modo = "pista"; v.vsel = 0; cont.classList.remove("vm-video", "vm-dual"); [...cont.children].forEach(el => { el.style.order = ""; });
     if (!vids.length) return;
     const barra = document.createElement("div"); barra.className = "vmodo";
-    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-x="1" title="Descargar un video con la jugada arriba y el video debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
+    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-x="1" title="Descargar un video con el video arriba y la jugada debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
     cont.insertBefore(barra, pista);
     barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada()); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
     const sel = barra.querySelector("select"); if (sel) sel.addEventListener("change", () => { v.vsel = Number(sel.value) || 0; poner(v.modo, true); });
