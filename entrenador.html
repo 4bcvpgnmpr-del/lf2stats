@@ -167,7 +167,7 @@
   .c-jug{grid-template-columns:26px minmax(0,2fr) minmax(0,1.2fr) 90px minmax(0,1fr) 90px 56px 70px 130px 36px !important;}
   .c-eje{grid-template-columns:26px minmax(0,2fr) minmax(0,1.4fr) 130px 80px 150px 36px !important;}
   .c-pla{grid-template-columns:26px minmax(0,2fr) minmax(0,1.4fr) 100px 80px 80px 150px 36px !important;}
-  .ck{display:flex;align-items:center;} .ck input{width:auto;margin:0;opacity:0;cursor:pointer;} .fila:hover .ck input,.fila.sel .ck input,.tj:hover .ck input,.tj.sel .ck input{opacity:1;}
+  .ck{display:flex;align-items:center;} .ck input{width:20px;height:20px;margin:0;opacity:1;cursor:pointer;accent-color:#e0602a;} .fila:hover .ck input,.fila.sel .ck input,.tj:hover .ck input,.tj.sel .ck input{opacity:1;}
   .fila.sel,.tj.sel{background:#e9f7f2 !important;}
   svg.carp{flex:none;display:block;}
   .tag{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800;margin:0 5px 4px 0;white-space:nowrap;}
@@ -181,7 +181,7 @@
   .bola{background:var(--orange);color:#fff;border-radius:999px;padding:1px 7px;font-size:11px;margin-left:3px;}
   .split{display:inline-flex;} .split button:first-child{border-radius:10px 0 0 10px;} .split button:last-child{border-radius:0 10px 10px 0;border-left:1.5px solid rgba(255,255,255,.4);padding:9px 11px;}
   .vistas{display:inline-flex;} .vistas button{border-radius:0;padding:9px 11px;} .vistas button:first-child{border-radius:10px 0 0 10px;} .vistas button:last-child{border-radius:0 10px 10px 0;border-left:0;} .vistas button.on{background:var(--ink);color:#fff;}
-  .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#e9f7f2;border:1.5px solid #f6c3a8;border-radius:12px;padding:8px 12px;margin-bottom:12px;} .selbar .esp{flex:1;}
+  .selbar{position:sticky;top:0;z-index:30;box-shadow:0 4px 12px rgba(20,30,40,.12);display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#e9f7f2;border:1.5px solid #f6c3a8;border-radius:12px;padding:8px 12px;margin-bottom:12px;} .selbar .esp{flex:1;}
   .fila.sobre,.tj.sobre,.miga a.sobre{background:#d6f3e8 !important;outline:2.5px dashed #e0602a;outline-offset:-3px;border-radius:8px;}
   .arrastrando{opacity:.4;}
   .com{max-width:1180px;}
@@ -305,7 +305,7 @@
   .tj{transition:transform .15s,box-shadow .15s;} .tj:hover{transform:translateY(-2px);}
   .tj .vista.portada{flex-direction:column;gap:6px;color:#fff;text-align:center;padding:12px;box-sizing:border-box;} .tj .vista.portada b{font-size:18px;line-height:1.15;font-weight:800;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;} .tj .vista.portada small{font-size:12px;opacity:.85;}
   .tj .cu{padding:10px 12px;display:flex;flex-direction:column;gap:5px;min-width:0;} .tj .nom .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .tj .ck{position:absolute;top:8px;left:8px;background:#fff;border-radius:6px;padding:3px;}
+  .tj .ck{position:absolute;top:8px;left:8px;background:#fff;border-radius:8px;padding:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);z-index:2;}
   #cajon{position:fixed;inset:0;background:rgba(15,23,35,.45);z-index:260;display:none;justify-content:flex-end;} #cajon.ver{display:flex;}
   .cajon-c{background:#fff;width:100%;max-width:360px;height:100%;padding:18px;display:flex;flex-direction:column;overflow:auto;}
   .nube{display:flex;flex-wrap:wrap;gap:2px;}
@@ -1602,7 +1602,7 @@ function pintarCarpetas(v, tipo) {
   if (partir) h += `<div class="rapidos"><span class="peq" style="align-self:center">Ver:</span>${[["todo", "Todo"], ["e", "🛡 Equipos"], ["t", "📁 Temas"]].map(([k, t]) => `<a class="${KIND_VER === k ? "on" : ""}" data-kv="${k}">${t}</a>`).join("")}</div>`;
   if (!hayFiltro() && fx.temp) h += `<div class="activos"><span class="tag act" data-q="x" data-k="temp">${esc(etiquetaFx("temp", fx.temp))} ×</span> <span class="peq">solo carpetas y jugadas de esa temporada</span></div>`;
   if (hayFiltro()) h += `<div class="activos">${busqueda ? `<span class="tag act" data-q="b">“${esc(busqueda)}” ×</span>` : ""}${filtroTipo ? `<span class="tag act" data-q="t">${esc(filtroTipo)} ×</span>` : ""}${Object.keys(fx).filter(k => fx[k]).map(k => `<span class="tag act" data-q="x" data-k="${k}">${esc(etiquetaFx(k, fx[k]))} ×</span>`).join("")}${filtroTags.map(t => `<span class="tag act" data-q="g" data-t="${esc(t)}" style="${estiloTag(t)}">🏷 ${esc(t)} ×</span>`).join("")}<a class="limpiar" id="limpiaF">Quitar filtros</a><span class="peq"> · buscando en todas las carpetas</span></div>`;
-  if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sTag">🏷 Etiquetar</button>${tipo === "jugadas" ? '<button class="gris" id="sTem">📅 Temporada</button>' : ""}<button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
+  if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sAll">☑ Todas las que se ven</button><button class="gris" id="sTag">🏷 Etiquetar</button>${tipo === "jugadas" ? '<button class="gris" id="sTem">📅 Temporada</button>' : ""}<button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
   const chk = (id) => puedeEscribir ? `<span class="ck"><input type="checkbox" class="selc" data-s="${esc(id)}" ${seleccion.has(id) ? "checked" : ""}></span>` : "<span></span>";
   let cuerpo = "";
   if (vistaLista) {
@@ -1644,7 +1644,9 @@ function pintarCarpetas(v, tipo) {
   if ($("bNuevo")) $("bNuevo").onclick = () => nuevoElemento(tipo);
   if ($("bPartido")) $("bPartido").onclick = abrirPartido;
   if ($("bIA")) $("bIA").onclick = () => abrirEditor(null, tipo, true);
-  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(tipo === "jugadas" ? [["⬆ Importar jugadas (archivo)", () => importarJugadasArchivo(carpeta)]] : []), ...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => nuevaCarpetaTipo(tipo, carpeta, partir ? KIND_VER : "todo")]]);
+  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(puedeEscribir ? [["☑ Seleccionar todo lo que se ve", selTodo]] : []), ...(tipo === "jugadas" ? [["⬆ Importar jugadas (archivo)", () => importarJugadasArchivo(carpeta)]] : []), ...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => nuevaCarpetaTipo(tipo, carpeta, partir ? KIND_VER : "todo")]]);
+  const selTodo = () => { v.querySelectorAll(".selc").forEach(c => seleccion.add(c.dataset.s)); redib(); };
+  if ($("sAll")) $("sAll").onclick = selTodo;
   if ($("sNo")) $("sNo").onclick = () => { seleccion.clear(); redib(); };
   const selItems = () => D[tipo].filter(x => seleccion.has(x.id) && !ajena(x));
   if ($("sTag")) $("sTag").onclick = () => editarTags(tipo, selItems());
@@ -1652,6 +1654,7 @@ function pintarCarpetas(v, tipo) {
   if ($("sTem")) $("sTem").onclick = () => temporadaVarias(tipo, selItems());
   if ($("sDel")) $("sDel").onclick = async () => { const l = selItems(); if (!await confirmar("¿Borrar " + l.length + " elemento" + (l.length > 1 ? "s" : "") + "? No se puede deshacer.")) return; for (const x of l) await borrarFila(TABLA_DE[tipo], x.id); seleccion.clear(); await cargarTodo(); pintar(); };
   if (tipo === "jugadas" || tipo === "ejercicios") pedirMiniaturas(items.concat(cars.flatMap(c => elemsCarp(tipo, c.ruta).slice(0, 3))));
+  v.querySelectorAll(".ck").forEach(c => c.addEventListener("click", (e) => e.stopPropagation()));
   v.querySelectorAll(".selc").forEach(c => { c.addEventListener("click", (e) => e.stopPropagation()); c.addEventListener("change", () => { if (c.checked) seleccion.add(c.dataset.s); else seleccion.delete(c.dataset.s); redib(); }); });
   v.querySelectorAll("[data-car]").forEach(el => {
     const nombre = el.dataset.car;
