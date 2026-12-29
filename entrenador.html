@@ -1428,7 +1428,7 @@ function filtrar(tipo, plano) {
   const q = busqueda.toLowerCase();
   const hace7 = Date.now() - 7 * 864e5, mins = (x) => Number(x.data && x.data.minutos) || 0;
   return D[tipo].filter(x => (plano || (x.carpeta || "") === carpeta) && (!q || textoDe(tipo, x).includes(q)) && filtroTags.every(t => tagsDe(x).includes(t)) && (!filtroTipo || valorTipo(tipo, x) === filtroTipo)
-    && (!fx.fav || x.favorita || (x.data && x.data.favorita)) && (!fx.comp || x.compartida) && (!fx.sinTag || !tagsDe(x).length) && (!fx.rec || new Date(x.actualizada || 0).getTime() >= hace7)
+    && (!fx.fav || x.favorita || (x.data && x.data.favorita)) && (!fx.comp || x.compartida) && (!fx.sinTag || !tagsDe(x).length) && (!fx.rec || new Date(x.actualizada || 0).getTime() >= hace7) && (!fx.vid || comVideos(x).length > 0)
     && (!fx.equipo || String((x.data && x.data.equipo) || "").trim().toLowerCase() === String(fx.equipo).trim().toLowerCase()) && (!fx.temp || (x.data && x.data.temporada) === fx.temp)
     && (!fx.dur || (fx.dur === "c" ? mins(x) > 0 && mins(x) < 10 : fx.dur === "m" ? mins(x) >= 10 && mins(x) <= 20 : mins(x) > 20)));
 }
@@ -1445,12 +1445,12 @@ function ordenarLista(arr, campoFecha, campoNombre) {
 const VG_K = (t) => "ent_vistas_" + t;
 const vistasGuardadas = (t) => { try { return JSON.parse(localStorage.getItem(VG_K(t)) || "[]"); } catch (e) { return []; } };
 const guardarVistas = (t, l) => { try { localStorage.setItem(VG_K(t), JSON.stringify(l)); } catch (e) { /* nada */ } };
-const ETQ_FX = { fav: "⭐ Favoritas", comp: "📤 Compartidas con jugadoras", sinTag: "🏷 Sin etiquetas", rec: "🕒 Últimos 7 días" };
+const ETQ_FX = { fav: "⭐ Favoritas", comp: "📤 Compartidas con jugadoras", sinTag: "🏷 Sin etiquetas", rec: "🕒 Últimos 7 días", vid: "🎬 Con vídeo" };
 const etiquetaFx = (k, v) => ETQ_FX[k] || (k === "dur" ? { c: "⏱ Menos de 10 min", m: "⏱ 10–20 min", l: "⏱ Más de 20 min" }[v] : k === "equipo" ? "Equipo: " + v : k === "temp" ? "Temporada: " + v : k);
 function rapidosHtml(tipo) {
   const ch = (k, txt, v) => `<a class="${fx[k] && (v == null || fx[k] === v) ? "on" : ""}" data-fx="${k}" ${v != null ? `data-v="${v}"` : ""}>${txt}</a>`;
-  let r = tipo === "jugadas" ? ch("fav", ETQ_FX.fav) + ch("comp", "📤 Compartidas") + ch("rec", ETQ_FX.rec) + ch("sinTag", ETQ_FX.sinTag)
-    : tipo === "ejercicios" ? ch("rec", ETQ_FX.rec) + ch("sinTag", ETQ_FX.sinTag) + ch("dur", "⏱ <10 min", "c") + ch("dur", "⏱ 10–20", "m") + ch("dur", "⏱ >20", "l")
+  let r = tipo === "jugadas" ? ch("fav", ETQ_FX.fav) + ch("comp", "📤 Compartidas") + ch("rec", ETQ_FX.rec) + ch("vid", ETQ_FX.vid) + ch("sinTag", ETQ_FX.sinTag)
+    : tipo === "ejercicios" ? ch("rec", ETQ_FX.rec) + ch("vid", ETQ_FX.vid) + ch("sinTag", ETQ_FX.sinTag) + ch("dur", "⏱ <10 min", "c") + ch("dur", "⏱ 10–20", "m") + ch("dur", "⏱ >20", "l")
     : ch("rec", ETQ_FX.rec);
   const vg = vistasGuardadas(tipo).map((g, i) => `<a class="vg" data-vg="${i}">⭐ ${esc(g.n)} <b data-vx="1">×</b></a>`).join("");
   return `<div class="rapidos">${r}${vg}${hayFiltro() ? '<a class="vg2" id="vgNueva">＋ Guardar esta vista</a>' : ""}</div>`;
