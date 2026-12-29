@@ -1484,7 +1484,7 @@ const iconoCarp = (tipo, c, t) => { const u = escudoCarp(tipo, c.ruta); return u
 const extrasEquipo = (tipo, ruta) => {
   if (tipo !== "jugadas") return [];
   const mc = carpMeta()[tipo + "|" + ruta] || {}, nm = calNorm(mc.e && mc.e !== "-" ? mc.e : ultimo(ruta));
-  const igual = (q) => !!nm && !!q && (q === nm || (Math.min(q.length, nm.length) >= 4 && (q.includes(nm) || nm.includes(q))));
+  const igual = (q) => !!nm && !!q && q === nm; /* solo nombre exacto: «Miralvalle» no entra en «Miralvalle Cadete» */
   /* una jugada puede estar «también» en otras carpetas (temas) además de su carpeta principal: data.tambien */
   return (D.jugadas || []).filter(x => !ajena(x) && !(x.carpeta && enRama(x.carpeta, ruta)) && (igual(calNorm((x.data && x.data.equipo) || "")) || ((x.data && x.data.tambien) || []).some(t => enRama(String(t), ruta))));
 };
