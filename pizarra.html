@@ -1516,17 +1516,24 @@ function grabarVideo(cfg) {
 
 /* exporta "Los dos": la jugada animada arriba y el video de referencia debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
 async function exportarDos(jug, url, dur) {
-  const fin = (m) => aviso(m);
-  if (!window.MediaRecorder) { fin("Este navegador no puede grabar video."); return; }
-  if (!/\.(mp4|webm|mov)(\?|$)/i.test(url) && !String(url).startsWith("https://scoutflow-videos.")) { fin("Este video es de YouTube/Vimeo y no se puede grabar. Solo vale un video subido como archivo."); return; }
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;z-index:3000;background:rgba(10,14,20,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;font-weight:700;font-size:17px;overflow:auto;";
+  document.body.appendChild(ov);
+  const BTN = "font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 22px;cursor:pointer;background:#e0602a;color:#fff;font-size:17px;text-decoration:none;display:inline-block;";
+  const GRIS = BTN.replace("#e0602a", "#34425a");
+  let cancelado = false;
+  const msg = (h, cancelable) => { ov.innerHTML = h + (cancelable ? '<button id="exdCan" style="' + GRIS + '">Cancelar</button>' : ""); const c = ov.querySelector("#exdCan"); if (c) c.onclick = () => { cancelado = true; }; };
+  const error = (m) => { msg("⚠️ " + esc(m) + '<button id="exdX" style="' + GRIS + '">Cerrar</button>'); ov.querySelector("#exdX").onclick = () => ov.remove(); };
+  if (!window.MediaRecorder) { error("Este navegador no puede grabar video."); return; }
+  if (!/\.(mp4|webm|mov)(\?|$)/i.test(url) && !String(url).startsWith("https://scoutflow-videos.")) { error("Este video es de YouTube/Vimeo y no se puede grabar. Solo vale un video subido como archivo."); return; }
+  msg("Preparando el video…", true);
   const j = normalizar(JSON.parse(JSON.stringify(jug))); fijarCampo(j);
   const W = 960, H = Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1;
   const vid = document.createElement("video"); vid.crossOrigin = "anonymous"; vid.playsInline = true; vid.preload = "auto"; vid.src = url;
   const caja = document.createElement("div"); caja.style.cssText = "position:fixed;left:-9999px;top:0;width:" + W + "px;height:" + H + "px;"; document.body.appendChild(caja);
   const limpiar = () => { try { caja.remove(); } catch (e) { /* nada */ } try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) { /* nada */ } };
   try {
-    fin("Preparando el video…");
-    await new Promise((ok, no) => { vid.onloadedmetadata = ok; vid.onerror = () => no(new Error("No se pudo abrir el video")); setTimeout(() => no(new Error("El video tarda demasiado")), 15000); });
+    await new Promise((ok, no) => { vid.onloadedmetadata = ok; vid.onerror = () => no(new Error("No se pudo abrir el video")); setTimeout(() => no(new Error("El video tarda demasiado en cargar")), 20000); });
     const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9, HV = Math.round(W * vh / vw) & ~1, TH = H + HV;
     const cv = document.createElement("canvas"); cv.width = W; cv.height = TH; const cx = cv.getContext("2d");
     const tipos = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], tipo = tipos.find(t => MediaRecorder.isTypeSupported(t));
@@ -1540,7 +1547,7 @@ async function exportarDos(jug, url, dur) {
     const pintarPlay = () => { if (pend) return; const sv = caja.querySelector("svg"); if (!sv) return; pend = true; const img = new Image(); img.onload = () => { imgPlay = img; pend = false; }; img.onerror = () => { pend = false; }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(sv)); };
     fotogramaAnim(j, caja, 0, 0, dur); pintarPlay();
     await new Promise(r => setTimeout(r, 150));
-    let animOk = false, termino = false;
+    let animOk = false;
     const dibujar = () => {
       cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) cx.drawImage(imgPlay, 0, 0, W, H);
       cx.fillStyle = "#000"; cx.fillRect(0, H, W, HV); try { cx.drawImage(vid, 0, H, W, HV); } catch (e) { /* nada */ }
@@ -1548,18 +1555,31 @@ async function exportarDos(jug, url, dur) {
     dibujar();
     try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
     rec.start(250);
-    animarJugada(j, caja, dur, { enProgreso: pintarPlay, alAcabar: () => { animOk = true; pintarPlay(); } });
+    const detAnim = animarJugada(j, caja, dur, { enProgreso: pintarPlay, alAcabar: () => { animOk = true; pintarPlay(); } });
+    let ult = 0;
     await new Promise((ok) => {
-      const lp = () => { dibujar(); if ((vid.ended || vid.paused && vid.currentTime >= vid.duration - 0.05) && animOk) { ok(); return; } requestAnimationFrame(lp); };
-      lp(); vid.onended = () => { /* el bucle lo detecta */ };
+      const lp = () => {
+        dibujar();
+        const now = performance.now(); if (now - ult > 300) { ult = now; msg("🎬 Grabando… no cierres esta pantalla<br><span style='font-size:30px'>" + Math.round(vid.currentTime) + " s de " + Math.round(vid.duration || 0) + " s</span>", true); }
+        if (cancelado || ((vid.ended || vid.currentTime >= (vid.duration || 0) - 0.05) && animOk)) { ok(); return; }
+        requestAnimationFrame(lp);
+      };
+      lp();
     });
-    termino = true; await new Promise(r => setTimeout(r, 300)); dibujar(); rec.stop(); await parado; limpiar();
+    if (cancelado) { try { detAnim(); } catch (e) { /* nada */ } }
+    await new Promise(r => setTimeout(r, 300)); dibujar(); rec.stop(); await parado; limpiar();
+    if (cancelado) { ov.remove(); aviso("Exportación cancelada"); return; }
     const ext = /mp4/.test(tipo) ? "mp4" : "webm", blob = new Blob(trozos, { type: tipo.split(";")[0] });
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = ((jug.nombre || "jugada").replace(/[^\w\- ]+/g, "").trim() || "jugada") + " + video." + ext; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 4000);
-    fin("Listo ✓ (se descargó el video)");
+    const href = URL.createObjectURL(blob), nombre = ((jug.nombre || "jugada").replace(/[^\w\- ]+/g, "").trim() || "jugada") + " + video." + ext;
+    msg('✅ Listo<video src="' + href + '" controls playsinline style="max-width:min(92vw,480px);max-height:55vh;border-radius:10px;background:#000"></video>'
+      + '<a id="exdD" href="' + href + '" download="' + esc(nombre) + '" style="' + BTN + '">⬇ Descargar el video</a>'
+      + '<div style="font-size:13px;font-weight:600;color:#c6d0de;max-width:420px">Se guarda en la carpeta de Descargas de tu aparato (en el iPhone/iPad: te pregunta dónde guardarlo).</div>'
+      + '<button id="exdX" style="' + GRIS + '">Cerrar</button>');
+    ov.querySelector("#exdX").onclick = () => { ov.remove(); setTimeout(() => URL.revokeObjectURL(href), 60000); };
+    const d = ov.querySelector("#exdD"); d.addEventListener("click", () => { setTimeout(() => { const m = document.createElement("div"); m.style.cssText = "font-size:14px;color:#9be39b;"; m.textContent = "✓ Descargando… mira en Descargas"; d.after(m); }, 200); });
   } catch (e) {
     limpiar();
-    const m = String(e && e.message || e); fin("No se pudo exportar: " + m + (/tainted|SecurityError|cross|CORS/i.test(m) ? " (el servidor del video no permite grabarlo)" : ""));
+    const m = String(e && e.message || e); error("No se pudo exportar: " + m + (/tainted|SecurityError|cross|CORS/i.test(m) ? " (el servidor del video no permite grabarlo)" : ""));
   }
 }
 
