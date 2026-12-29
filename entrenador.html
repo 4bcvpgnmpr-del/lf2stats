@@ -1602,7 +1602,7 @@ function pintarCarpetas(v, tipo) {
   if (partir) h += `<div class="rapidos"><span class="peq" style="align-self:center">Ver:</span>${[["todo", "Todo"], ["e", "🛡 Equipos"], ["t", "📁 Temas"]].map(([k, t]) => `<a class="${KIND_VER === k ? "on" : ""}" data-kv="${k}">${t}</a>`).join("")}</div>`;
   if (!hayFiltro() && fx.temp) h += `<div class="activos"><span class="tag act" data-q="x" data-k="temp">${esc(etiquetaFx("temp", fx.temp))} ×</span> <span class="peq">solo carpetas y jugadas de esa temporada</span></div>`;
   if (hayFiltro()) h += `<div class="activos">${busqueda ? `<span class="tag act" data-q="b">“${esc(busqueda)}” ×</span>` : ""}${filtroTipo ? `<span class="tag act" data-q="t">${esc(filtroTipo)} ×</span>` : ""}${Object.keys(fx).filter(k => fx[k]).map(k => `<span class="tag act" data-q="x" data-k="${k}">${esc(etiquetaFx(k, fx[k]))} ×</span>`).join("")}${filtroTags.map(t => `<span class="tag act" data-q="g" data-t="${esc(t)}" style="${estiloTag(t)}">🏷 ${esc(t)} ×</span>`).join("")}<a class="limpiar" id="limpiaF">Quitar filtros</a><span class="peq"> · buscando en todas las carpetas</span></div>`;
-  if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sAll">☑ Todas las que se ven</button><button class="gris" id="sTag">🏷 Etiquetar</button>${tipo === "jugadas" ? '<button class="gris" id="sEq">🛡 Equipo</button><button class="gris" id="sTem">📅 Temporada</button>' : ""}<button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
+  if (seleccion.size) h += `<div class="selbar"><b>${seleccion.size} seleccionado${seleccion.size > 1 ? "s" : ""}</b><span class="esp"></span><button class="gris" id="sAll">☑ Todas las que se ven</button><button class="gris" id="sTag">🏷 Etiquetar</button>${tipo === "jugadas" ? '<button class="gris" id="sEq">🛡 Equipo</button><button class="gris" id="sTb">📌 También en…</button><button class="gris" id="sTem">📅 Temporada</button>' : ""}<button class="gris" id="sMov">📁 Mover</button><button class="rojo" id="sDel">🗑 Eliminar</button><button class="gris" id="sNo">Cancelar</button></div>`;
   const chk = (id) => puedeEscribir ? `<span class="ck"><input type="checkbox" class="selc" data-s="${esc(id)}" ${seleccion.has(id) ? "checked" : ""}></span>` : "<span></span>";
   let cuerpo = "";
   if (vistaLista) {
@@ -1651,6 +1651,7 @@ function pintarCarpetas(v, tipo) {
   const selItems = () => D[tipo].filter(x => seleccion.has(x.id) && !ajena(x));
   if ($("sTag")) $("sTag").onclick = () => editarTags(tipo, selItems());
   if ($("sMov")) $("sMov").onclick = () => moverACarpeta(tipo, selItems());
+  if ($("sTb")) $("sTb").onclick = () => tambienVarias(selItems());
   if ($("sEq")) $("sEq").onclick = () => equipoVarias(tipo, selItems());
   if ($("sTem")) $("sTem").onclick = () => temporadaVarias(tipo, selItems());
   if ($("sDel")) $("sDel").onclick = async () => { const l = selItems(); if (!await confirmar("¿Borrar " + l.length + " elemento" + (l.length > 1 ? "s" : "") + "? No se puede deshacer.")) return; for (const x of l) await borrarFila(TABLA_DE[tipo], x.id); seleccion.clear(); await cargarTodo(); pintar(); };
@@ -2029,6 +2030,28 @@ function equipoVarias(tipo, lista) {
     for (const x of lista) { const d = clonar(x.data || {}); if (t) d.equipo = t; else delete d.equipo; const { error } = await nube.from("jugadas").update({ data: d }).eq("id", x.id); if (error) { aviso("No se pudo guardar: " + error.message); break; } ok++; }
     seleccion.clear(); await cargarTodo(); pintar(); if (ok) aviso(t ? "Equipo «" + t + "» puesto en " + ok + " jugada" + (ok > 1 ? "s" : "") : "Equipo quitado de " + ok + " jugada" + (ok > 1 ? "s" : ""));
   };
+}
+function tambienVarias(lista) {
+  lista = lista.filter(x => !ajena(x)); if (!lista.length) { aviso("Esas jugadas son del entrenador: cópialas a las tuyas para cambiarlas."); return; }
+  const cs = rutasCarpetas("jugadas").map(c => c.nombre).sort((a, b) => a.localeCompare(b, "es"));
+  if (!cs.length) { aviso("Primero crea alguna carpeta."); return; }
+  const m = ventana(`<h3>📌 ${lista.length} jugada${lista.length > 1 ? "s" : ""} también en…</h3><p class="peq" style="margin:0 0 8px">Siguen en su carpeta; además saldrán en las que marques (sin copiarlas). Lo que ya tuvieran se mantiene.</p>
+    <div class="lista-sel">${cs.map((r, i) => `<label class="it"><input type="checkbox" data-r="${i}"><span>${kindCarp("jugadas", r) === "e" ? "🛡" : "📁"} ${esc(r)}</span></label>`).join("")}</div>
+    <div class="pie-m"><button class="gris" id="tvC">Cancelar</button><button class="gris" id="tvQ" title="Quita las carpetas extra de estas jugadas">Quitar extras</button><button class="naranja" id="tvG">Añadir</button></div>`);
+  $("tvC").onclick = cerrarVentana;
+  const aplicar = async (quitar) => {
+    const sel = [...m.querySelectorAll("input[data-r]:checked")].map(i => cs[Number(i.dataset.r)]);
+    if (!quitar && !sel.length) { aviso("Marca al menos una carpeta"); return; }
+    cerrarVentana(); let ok = 0;
+    for (const x of lista) {
+      const d = clonar(x.data || {}); const act = new Set(d.tambien || []);
+      if (quitar) { if (sel.length) sel.forEach(r => act.delete(r)); else act.clear(); } else sel.forEach(r => { if (r !== (x.carpeta || "")) act.add(r); });
+      if (act.size) d.tambien = [...act]; else delete d.tambien;
+      const { error } = await nube.from("jugadas").update({ data: d }).eq("id", x.id); if (error) { aviso("No se pudo guardar: " + error.message); break; } ok++;
+    }
+    seleccion.clear(); await cargarTodo(); pintar(); if (ok) aviso(quitar ? "Carpetas extra quitadas de " + ok + " jugada(s)" : ok + " jugada(s) ahora también salen en " + sel.length + " carpeta(s)");
+  };
+  $("tvG").onclick = () => aplicar(false); $("tvQ").onclick = () => aplicar(true);
 }
 function moverACarpeta(tipo, lista) {
   const cs = rutasCarpetas(tipo).map(c => c.nombre).sort((a, b) => a.localeCompare(b, "es"));
