@@ -2294,9 +2294,17 @@ function verEjercicio(ej) {
   if (!ej || !animDe(ej)) { aviso("Este ejercicio no tiene dibujo para animar."); return; }
   verJugada({ id: ej.id, nombre: ej.nombre, data: Object.assign({}, diagDe(ej)) });
 }
+/* escudo del equipo de la jugada: por el nombre del equipo o, si no, por su carpeta */
+function escudoJugada(x) {
+  try {
+    const E = (typeof CAL !== "undefined" && CAL.escudos) || {}, eq = calNorm((x.data && x.data.equipo) || "");
+    if (eq && E[eq]) return E[eq];
+    return x.carpeta ? escudoCarp("jugadas", x.carpeta) : "";
+  } catch (e) { return ""; }
+}
 function verJugada(x) {
   $("tituloVisor").textContent = x.nombre || "Jugada";
-  const marco = $("marcoVisor"); window.__enviarJugada = () => { try { marco.contentWindow.postMessage({ jugada: Object.assign({}, x.data, { nombre: x.nombre }) }, "*"); } catch (e) { /* nada */ } };
+  const marco = $("marcoVisor"); window.__enviarJugada = () => { try { marco.contentWindow.postMessage({ jugada: Object.assign({}, x.data, { nombre: x.nombre, escudo: escudoJugada(x) }) }, "*"); } catch (e) { /* nada */ } };
   marco.onload = () => setTimeout(window.__enviarJugada, 250);
   ovAbrir("visor", () => cerrarVisorX(), () => $("visorMarco").classList.contains("ver"));
   try { marco.contentWindow.location.replace("pizarra.html?visor=1&v=" + VERSION); } catch (e) { marco.src = "pizarra.html?visor=1&v=" + VERSION; } $("visorMarco").classList.add("ver");

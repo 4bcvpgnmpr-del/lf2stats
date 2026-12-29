@@ -276,6 +276,10 @@
   .pc .un-video{flex:1;min-height:0;display:flex;width:100%;} .pc .un-video .marco-vid{aspect-ratio:auto;height:100%;margin:0;}
   .pc.vm-dual .leyenda{max-height:12vh;}
   #vsRes{display:none;}
+  /* pista inclinada (perspectiva) */
+  .incl #vsPista{perspective:900px;overflow:hidden;}
+  .incl #vsPista svg{transform:rotateX(var(--incl,38deg));transform-origin:50% 100%;}
+  .incl.vm-dual #vsPista svg{transform:scale(var(--is,1)) rotateX(var(--incl,38deg));}
   body.inline #vsRes{display:none !important;}
   /* "Los dos": jugada arriba, barra en medio, video abajo; todo cabe en la pantalla, sin scroll y sin que la barra tape el video */
   body.visor:not(.inline) #visor.vm-dual:not(.pc){display:flex !important;flex-direction:column;height:100vh;height:100dvh;box-sizing:border-box;overflow:hidden;padding:8px 12px !important;gap:6px;}
@@ -1268,6 +1272,12 @@ function rotuloSvg(txt, op) {
 }
 /* todo el dibujo se recorta al rectangulo de la pista (la madera no se sale al ajustar a la pantalla) */
 const CLIP_INI = "", CLIP_FIN = "";
+/* escudo del equipo dibujado en el suelo de la pista (como el logo pintado en la cancha) */
+function escudoSvg(j, opciones) {
+  if (!j || !j.escudo || (opciones && (opciones.mini || opciones.interactivo)) || !/^(https?:|data:image)/i.test(j.escudo)) return "";
+  const t = 4.6 * S;
+  return `<image href="${String(j.escudo).replace(/"/g, "&quot;")}" x="${7.5 * S - t / 2}" y="${8.3 * S - t / 2}" width="${t}" height="${t}" opacity="0.4" preserveAspectRatio="xMidYMid meet" style="pointer-events:none"/>`;
+}
 function svgPaso(j, i, opciones) {
   opciones = opciones || {};
   const prev = NEON, pid = NEON_ID; NEON = !!(!opciones.mini && !opciones.interactivo && (opciones.neon || (opciones.rotulo && neonOn()))); if (NEON) NEON_ID = "ngp" + (++NEON_K);
@@ -1281,7 +1291,7 @@ function svgPasoBase(j, i, opciones) {
   p.lineas.forEach(l => { lineas += lineaSvg(l, 1); });
   const MINI_CSS = opciones.mini ? `<style>svg.sfm g[data-linea] path[fill="none"]{stroke-width:4.4px!important}svg.sfm g[data-linea] line{stroke-width:5px!important}svg.sfm text[font-size="23"]{font-size:40px!important;paint-order:stroke;stroke:#f2dfbd;stroke-width:4px;stroke-linejoin:round}svg.sfm text[font-size="13"]{font-size:26px!important;paint-order:stroke;stroke:#f6e6c9;stroke-width:6px}svg.sfm g[stroke="#d9304f"]{stroke-width:6.5px}svg.sfm circle[r="18"]{stroke-width:3.6px}</style>` : "";
   const VB = opciones.mini ? `-14 -14 ${ANCHO * S + 28} ${FONDO * S + 28}` : `${-MG} ${-MG} ${ANCHO * S + 2 * MG} ${FONDO * S + 2 * MG}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg"${opciones.mini ? ' class="sfm"' : ""} viewBox="${VB}"${opciones.ancho ? ` width="${opciones.ancho}"` : ""}>${neonDefs()}${MINI_CSS}${CLIP_INI}${pistaFondo()}${objetosSvg(p.objs, opciones.interactivo)}${anillosPase(p)}${neonG(lineas)}${jugadoresSvg(p.pos, posBalon(p.pos, p.balon), opciones.interactivo)}${opciones.rotulo && p.mostrarTitulo && p.titulo ? rotuloSvg(p.titulo, 1) : ""}${CLIP_FIN}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg"${opciones.mini ? ' class="sfm"' : ""} viewBox="${VB}"${opciones.ancho ? ` width="${opciones.ancho}"` : ""}>${neonDefs()}${MINI_CSS}${CLIP_INI}${pistaFondo()}${escudoSvg(j, opciones)}${objetosSvg(p.objs, opciones.interactivo)}${anillosPase(p)}${neonG(lineas)}${jugadoresSvg(p.pos, posBalon(p.pos, p.balon), opciones.interactivo)}${opciones.rotulo && p.mostrarTitulo && p.titulo ? rotuloSvg(p.titulo, 1) : ""}${CLIP_FIN}</svg>`;
 }
 const textoLista = (t) => { t = String(t || ""); if (t.indexOf(RT_MARK) === 0) return `<div class="rt-fase" style="white-space:pre-wrap">${esc(t)}</div>`; const l = String(t || "").split("\n").map(x => x.trim()).filter(Boolean); return l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""; };
 
@@ -1445,7 +1455,7 @@ function fotogramaAnimBase(j, caja, i, t, dur) {
   fijarEtq(j, j.pasos[i]);
   const E = estadoEn(j, i, t, dur);
   let lineas = ""; E.vis.forEach(v => { lineas += lineaSvg(recorteLinea(v.l, v.f), 1); });
-  caja.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-MG} ${-MG} ${ANCHO * S + 2 * MG} ${FONDO * S + 2 * MG}">${neonDefs()}${CLIP_INI}${pistaFondo()}${objetosSvg(j.pasos[i].objs, false)}${neonG(lineas)}${jugadoresSvg(E.pos, E.balon, false)}${rotuloFase(j, i, t, dur)}${CLIP_FIN}</svg>`;
+  caja.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-MG} ${-MG} ${ANCHO * S + 2 * MG} ${FONDO * S + 2 * MG}">${neonDefs()}${CLIP_INI}${pistaFondo()}${escudoSvg(j, {})}${objetosSvg(j.pasos[i].objs, false)}${neonG(lineas)}${jugadoresSvg(E.pos, E.balon, false)}${rotuloFase(j, i, t, dur)}${CLIP_FIN}</svg>`;
 }
 const PAUSA_FASE = 450;
 /* Segmentos de tiempo de una jugada (de la fase "desde" a la "hasta") */
@@ -1514,8 +1524,30 @@ function grabarVideo(cfg) {
   } catch (e) { resp({ error: String(e && e.message || e) }); }
 }
 
+/* niveles de inclinacion de la pista (grados; 0 = plana) */
+const INCLS = [0, 25, 38, 50], INCL_TXT = ["Plana", "Suave", "Normal", "Fuerte"];
+function inclGuardada() { try { const g = Number(localStorage.getItem("sf_incl")); return INCLS.includes(g) ? g : 0; } catch (e) { return 0; } }
+/* dibuja la imagen de la pista en perspectiva (tira a tira): arriba mas estrecha, abajo mas ancha, como una camara desde la grada */
+const _tablaIncl = {};
+function pintarInclinada(cx, img, W, Hd, ang) {
+  const sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height, th = ang * Math.PI / 180, d = 2, n = Math.max(60, Math.min(sh, 540));
+  const key = [W, Hd, ang, sh].join("|"); let T = _tablaIncl[key];
+  if (!T) {
+    const yb = (hv) => hv * Math.cos(th) * d / (d + hv * Math.sin(th)), y0 = yb(1); T = [];
+    for (let i = 0; i <= n; i++) { const hv = 1 - i / n; T.push({ y: Hd * (1 - yb(hv) / y0), sc: d / (d + hv * Math.sin(th)) }); }
+    _tablaIncl[key] = T;
+  }
+  let fondo = "#d9b98a"; try { const c = document.createElement("canvas"); c.width = c.height = 1; const k = c.getContext("2d"); k.drawImage(img, 3, 3, 1, 1, 0, 0, 1, 1); const q = k.getImageData(0, 0, 1, 1).data; fondo = "rgb(" + q[0] + "," + q[1] + "," + q[2] + ")"; } catch (e) { /* nada */ }
+  cx.fillStyle = fondo; cx.fillRect(0, 0, W, Hd);
+  for (let i = 0; i < n; i++) {
+    const a = T[i], b = T[i + 1], w = W * b.sc, y = a.y, hh = Math.max(1, b.y - a.y + 1);
+    cx.drawImage(img, 0, i * sh / n, sw, sh / n + 0.5, (W - w) / 2, y, w, hh);
+  }
+}
+
 /* exporta "Los dos": la jugada animada arriba y el video de referencia debajo, en un solo video (solo videos propios en archivo; YouTube/Vimeo no se pueden grabar) */
-async function exportarDos(jug, url, dur) {
+async function exportarDos(jug, url, dur, ang) {
+  ang = ang || 0;
   const ov = document.createElement("div");
   ov.style.cssText = "position:fixed;inset:0;z-index:3000;background:rgba(10,14,20,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;font-weight:700;font-size:17px;overflow:auto;";
   document.body.appendChild(ov);
@@ -1528,9 +1560,12 @@ async function exportarDos(jug, url, dur) {
   if (!/\.(mp4|webm|mov)(\?|$)/i.test(url) && !String(url).startsWith("https://scoutflow-videos.")) { error("Este video es de YouTube/Vimeo y no se puede grabar. Solo vale un video subido como archivo."); return; }
   msg("Preparando el video…", true);
   const j = normalizar(JSON.parse(JSON.stringify(jug))); fijarCampo(j);
-  const W = 960, H = Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1;
+  if (j.escudo && !/^data:/i.test(j.escudo)) { /* el escudo se convierte a imagen incrustada para poder grabarlo; si el servidor no lo permite, el video sale sin escudo */
+    j.escudo = await new Promise((ok) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { try { const c = document.createElement("canvas"); c.width = im.naturalWidth || 200; c.height = im.naturalHeight || 200; c.getContext("2d").drawImage(im, 0, 0); ok(c.toDataURL("image/png")); } catch (e) { ok(""); } }; im.onerror = () => ok(""); im.src = j.escudo; setTimeout(() => ok(""), 8000); });
+  }
+  const W = 960, H = ang ? (Math.round(W * 0.62) & ~1) : (Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) & ~1);
   const vid = document.createElement("video"); vid.crossOrigin = "anonymous"; vid.playsInline = true; vid.preload = "auto"; vid.src = url;
-  const caja = document.createElement("div"); caja.style.cssText = "position:fixed;left:-9999px;top:0;width:" + W + "px;height:" + H + "px;"; document.body.appendChild(caja);
+  const caja = document.createElement("div"); caja.style.cssText = "position:fixed;left:-9999px;top:0;width:" + W + "px;height:" + Math.round(W * (FONDO * S + 2 * MG) / (ANCHO * S + 2 * MG)) + "px;"; document.body.appendChild(caja);
   const limpiar = () => { try { caja.remove(); } catch (e) { /* nada */ } try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) { /* nada */ } };
   try {
     await new Promise((ok, no) => { vid.onloadedmetadata = ok; vid.onerror = () => no(new Error("No se pudo abrir el video")); setTimeout(() => no(new Error("El video tarda demasiado en cargar")), 20000); });
@@ -1544,12 +1579,12 @@ async function exportarDos(jug, url, dur) {
     rec.ondataavailable = (e) => { if (e.data && e.data.size) trozos.push(e.data); };
     const parado = new Promise((ok) => { rec.onstop = ok; });
     let imgPlay = null, pend = false;
-    const pintarPlay = () => { if (pend) return; const sv = caja.querySelector("svg"); if (!sv) return; pend = true; const img = new Image(); img.onload = () => { imgPlay = img; pend = false; }; img.onerror = () => { pend = false; }; img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(sv)); };
+    const pintarPlay = () => { if (pend) return; const sv = caja.querySelector("svg"); if (!sv) return; pend = true; const img = new Image(); img.onload = () => { imgPlay = img; pend = false; }; img.onerror = () => { pend = false; }; const cl = sv.cloneNode(true), vb = (sv.getAttribute("viewBox") || "0 0 150 140").split(/[ ,]+/).map(Number); cl.setAttribute("width", 1920); cl.setAttribute("height", Math.round(1920 * vb[3] / vb[2])); cl.removeAttribute("style"); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(cl)); };
     fotogramaAnim(j, caja, 0, 0, dur); pintarPlay();
     await new Promise(r => setTimeout(r, 150));
     let animOk = false;
     const dibujar = () => {
-      cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) cx.drawImage(imgPlay, 0, 0, W, H);
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) pintarInclinada(cx, imgPlay, W, H, ang); else cx.drawImage(imgPlay, 0, 0, W, H); }
       cx.fillStyle = "#000"; cx.fillRect(0, H, W, HV); try { cx.drawImage(vid, 0, H, W, HV); } catch (e) { /* nada */ }
     };
     dibujar();
@@ -2312,12 +2347,13 @@ function crearVisor(ids, dur) {
       [...cont.children].forEach(el => { el.style.order = m === "ambos" ? (el.id === ids.titulo ? 0 : (el.classList.contains("vmodo") || el.classList.contains("vopc")) ? 1 : el === pista ? 2 : el.classList.contains("reprod") ? 3 : el === cajaV ? 4 : 5) : ""; });
       if (m !== "pista") { const mv = cajaV.querySelector("video,iframe"); void mv; }
     };
+    const aplicarIncl = () => { const g = inclGuardada(); cont.classList.toggle("incl", g > 0); cont.style.setProperty("--incl", g + "deg"); cont.style.setProperty("--is", String({ 0: 1, 25: 1.1, 38: 1.25, 50: 1.5 }[g] || 1)); }; aplicarIncl();
     v.modo = "pista"; v.vsel = 0; cont.classList.remove("vm-video", "vm-dual"); [...cont.children].forEach(el => { el.style.order = ""; });
     if (!vids.length) return;
     const barra = document.createElement("div"); barra.className = "vmodo";
-    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-x="1" title="Descargar un video con la jugada arriba y el video debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
+    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-x="1" title="Descargar un video con la jugada arriba y el video debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
     cont.insertBefore(barra, pista);
-    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur); return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
+    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada()); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
     const sel = barra.querySelector("select"); if (sel) sel.addEventListener("change", () => { v.vsel = Number(sel.value) || 0; poner(v.modo, true); });
   };
   v.cerrar = detener;
