@@ -1643,7 +1643,7 @@ function pintarCarpetas(v, tipo) {
   if ($("bNuevo")) $("bNuevo").onclick = () => nuevoElemento(tipo);
   if ($("bPartido")) $("bPartido").onclick = abrirPartido;
   if ($("bIA")) $("bIA").onclick = () => abrirEditor(null, tipo, true);
-  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => preguntar(carpeta ? "Nueva subcarpeta en «" + ultimo(carpeta) + "»" : "Nueva carpeta", "Nombre", "", async (n) => { n = limpiaNombre(n); const ruta = (carpeta ? carpeta + "/" : "") + n; if (!n || !await guardarFila("carpetas", { tipo, nombre: ruta })) return; if (partir && KIND_VER !== "todo") { await guardarCarpMeta(tipo + "|" + ruta, { k: KIND_VER }); aviso(KIND_VER === "e" ? "Carpeta creada como equipo" : "Carpeta creada como tema"); } await cargarTodo(); pintar(); })]]);
+  if ($("bMas")) $("bMas").onclick = (e) => abrirMenu(e, [...(tipo === "jugadas" ? [["⬆ Importar jugadas (archivo)", () => importarJugadasArchivo(carpeta)]] : []), ...(HG_ACTIVO && (tipo === "jugadas" || tipo === "ejercicios") ? [["⤓ Importar de Hoops Geek", () => dialogoHG(tipo)]] : []), ["📁 Nueva carpeta", () => preguntar(carpeta ? "Nueva subcarpeta en «" + ultimo(carpeta) + "»" : "Nueva carpeta", "Nombre", "", async (n) => { n = limpiaNombre(n); const ruta = (carpeta ? carpeta + "/" : "") + n; if (!n || !await guardarFila("carpetas", { tipo, nombre: ruta })) return; if (partir && KIND_VER !== "todo") { await guardarCarpMeta(tipo + "|" + ruta, { k: KIND_VER }); aviso(KIND_VER === "e" ? "Carpeta creada como equipo" : "Carpeta creada como tema"); } await cargarTodo(); pintar(); })]]);
   if ($("sNo")) $("sNo").onclick = () => { seleccion.clear(); redib(); };
   const selItems = () => D[tipo].filter(x => seleccion.has(x.id) && !ajena(x));
   if ($("sTag")) $("sTag").onclick = () => editarTags(tipo, selItems());
@@ -2272,6 +2272,21 @@ window.addEventListener("message", (ev) => {
 });
 
 
+/* ------------ importar jugadas desde un archivo .json (de la pizarra o enviado por Claude) ------------ */
+function importarJugadasArchivo(carp) {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/json,.json";
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = async () => { try {
+      const d = JSON.parse(r.result), lista = (d.jugadas || (Array.isArray(d) ? d : [])).filter(x => x && x.pasos && x.pasos.length);
+      if (!lista.length) { aviso("El archivo no tiene jugadas."); return; }
+      let n = 0;
+      for (const x of lista) { const id = idNuevo("j"); const j = Object.assign({}, x, { id, compartida: false });
+        if (await guardarFila("jugadas", { id, nombre: j.nombre || "Jugada", tipo: j.tipo || "", carpeta: carp || "", compartida: false, data: j })) n++; }
+      aviso(n + " jugada(s) importada(s)"); await cargarTodo(); pintar();
+    } catch (e) { aviso("El archivo no es válido."); } };
+    r.readAsText(f); };
+  inp.click();
+}
 /* ------------ importar de Hoops Geek ------------ */
 const HG_FT = 0.3048;
 const hgPlate = (n) => { const t = (x) => !x ? "" : Array.isArray(x) ? x.map(t).join("\n") : typeof x.text === "string" ? x.text : Array.isArray(x.children) ? x.children.map(t).join("") : ""; return Array.isArray(n) ? n.map(b => t(b)).join("\n").replace(/\n{2,}/g, "\n").trim() : ""; };
