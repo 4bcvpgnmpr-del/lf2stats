@@ -3903,6 +3903,7 @@ if (PARTIDO) { iniciarPartido(); } else if (VISOR) {
     try { parent.postMessage({ miniaturasListas: out }, "*"); } catch (e) { /* nada */ }
   });
   if (document.body.classList.contains("inline")) { const fs = $("vsFs"), nu = fs.cloneNode(true); fs.replaceWith(nu); nu.addEventListener("click", () => { try { parent.postMessage({ inlineFS: true }, "*"); } catch (e) { /* nada */ } }); }
+  document.addEventListener("keydown", (e) => { if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target || {}).tagName || "")) return; if (e.key === "ArrowDown" || e.key === "ArrowUp") { try { parent.postMessage({ exNav: e.key === "ArrowDown" ? 1 : -1 }, "*"); } catch (er) { /* nada */ } } });   /* en el explorador de jugadas: pasar a la siguiente/anterior */
   try { parent.postMessage({ visorListo: true }, "*"); } catch (e) { /* nada */ }
 } else {
   const modal = crearVisor({ pista: "mvPista", leyenda: "mvLeyenda", play: "mvPlay", prev: "mvPrev", next: "mvNext", titulo: "mvTitulo", notas: "mvNotas", videos: "mvVideos", linea: "mvLinea", tiempo: "mvTiempo" }, 1200);

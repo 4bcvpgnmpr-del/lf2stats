@@ -116,6 +116,36 @@
   .lista-sel label.it span{display:flex;align-items:center;gap:8px;}
   #editorMarco,#visorMarco{position:fixed;inset:0;z-index:250;background:var(--bg);display:none;flex-direction:column;}
   #editorMarco.ver,#visorMarco.ver{display:flex;}
+  #exploMarco{position:fixed;inset:0;z-index:250;background:var(--bg);display:none;}
+  #exploMarco.ver{display:flex;}
+  #exploMarco .ex-lista{width:340px;flex:none;display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--bg);min-height:0;}
+  #exploMarco .ex-cab{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 6px;font-size:16px;}
+  #exploMarco .ex-cab button{padding:4px 10px;}
+  #exploMarco .ex-lista input[type=search],#exploMarco .ex-lista select{width:100%;box-sizing:border-box;padding:8px 10px;font-size:14px;margin:0;}
+  #exploMarco .ex-lista>input[type=search]{margin:0 12px;width:calc(100% - 24px);}
+  #exploMarco .ex-sel{display:flex;gap:6px;padding:6px 12px 0;} #exploMarco .ex-sel select{flex:1;min-width:0;}
+  #exploMarco .ex-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 2px;}
+  #exploMarco .ex-chips button{padding:5px 10px;font-size:13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;}
+  #exploMarco .ex-chips button.on{background:#e0602a;border-color:#e0602a;color:#fff;font-weight:700;}
+  #exploMarco .ex-n{padding:4px 14px;font-size:12px;opacity:.7;}
+  #exploMarco .ex-items{flex:1;overflow:auto;min-height:0;padding:0 8px 8px;}
+  #exploMarco .ex-it{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent;}
+  #exploMarco .ex-it:hover{background:rgba(224,96,42,.08);}
+  #exploMarco .ex-it.on{background:rgba(224,96,42,.16);border-color:#e0602a;}
+  #exploMarco .ex-it .t{flex:1;min-width:0;} #exploMarco .ex-it b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #exploMarco .ex-it small{display:block;font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #exploMarco .ex-it .bd{font-size:12px;white-space:nowrap;}
+  #exploMarco .ex-pie{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap;}
+  #exploMarco .ex-pie button{padding:6px 12px;} #exploMarco .ex-pie .sp{flex:1;opacity:.6;font-size:12px;text-align:right;}
+  #exploMarco .ex-vis{flex:1;min-width:0;display:flex;position:relative;} #exploMarco .ex-vis iframe{flex:1;border:0;width:100%;}
+  #exploMarco .ex-vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.6;font-size:16px;pointer-events:none;text-align:center;padding:20px;}
+  body.ex-abierto .velo{z-index:300;}
+  #exploMarco .ex-it .ck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #b9b2a6;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;cursor:pointer;}
+  #exploMarco .ex-it .ck.on{background:#e0602a;border-color:#e0602a;}
+  #exploMarco .ex-pb{display:none;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:rgba(224,96,42,.1);font-size:14px;flex-wrap:wrap;} #exploMarco .ex-pb.ver{display:flex;}
+  #exploMarco .ex-pb b{flex:1;min-width:90px;} #exploMarco .ex-pb button{padding:7px 12px;}
+  #exploMarco .ex-tod{padding:0 14px 2px;font-size:12px;} #exploMarco .ex-tod a{color:#e0602a;cursor:pointer;font-weight:700;margin-right:12px;}
+  @media (max-width:800px){ #exploMarco.ver{flex-direction:column;} #exploMarco .ex-lista{width:100%;height:46vh;border-right:0;border-bottom:1px solid var(--line);} #exploMarco .ex-vis{min-height:0;} }
   #editorMarco iframe,#visorMarco iframe{flex:1;border:0;width:100%;}
   #visorMarco .cabv{position:absolute;top:8px;right:10px;z-index:5;display:flex;padding:0;background:none;} #visorMarco .cabv span{display:none;} #visorMarco .cabv button{padding:6px 11px;font-size:15px;border-radius:999px;opacity:.9;box-shadow:0 2px 8px rgba(0,0,0,.35);}
   #aviso{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#1b2432;color:#fff;padding:11px 18px;border-radius:12px;font-weight:700;z-index:400;opacity:0;pointer-events:none;transition:opacity .2s;}
@@ -820,6 +850,7 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
     <div class="grupo"><h4>Jugadas</h4>
       <button data-s="jugadas"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></span><span class="tx">Jugadas</span><span class="n" id="n-jugadas"></span></button>
       <button data-s="playbooks"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5C5.5 4 9 4 12 6c3-2 6.5-2 9-.5V19c-2.500-1.500-6-1.500-9 .5-3-2-6.500-2-9-.5z"/><path d="M12 6v13.500"/></svg></span><span class="tx">Playbooks</span><span class="n" id="n-playbooks"></span></button>
+      <button type="button" id="menuExplo" title="Lista de jugadas con filtros al lado; pasas de una a otra y se ve la pista y el vídeo"><span class="i">🔎</span><span class="tx">Explorar jugadas</span></button>
       <button data-s="comunidad"><span class="i"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9s1.3-6.4 3.8-9z"/></svg></span><span class="tx">Comunidad</span></button>
     </div>
     <div class="grupo"><h4>Planificación</h4>
@@ -858,6 +889,14 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
 
 <!-- editor de jugadas (pizarra) y visor -->
 <div id="editorMarco"><iframe id="marcoEd" title="Editor de jugadas"></iframe></div>
+<div id="exploMarco"><div class="ex-lista"><div class="ex-cab"><b>🔎 Explorar jugadas</b><button class="gris" id="exX" title="Cerrar">✕</button></div>
+  <input type="search" id="exQ" placeholder="Buscar jugada, equipo, etiqueta…">
+  <div class="ex-sel"><select id="exCar" title="Carpeta"></select><select id="exEq" title="Equipo"></select></div>
+  <div class="ex-sel"><select id="exOrd" title="Orden"><option value="rec">Más recientes</option><option value="az">A → Z</option><option value="za">Z → A</option></select></div>
+  <div class="ex-chips" id="exChips"></div><div class="ex-n" id="exN"></div><div class="ex-tod" id="exTod"><a id="exTodA">☑ Marcar todas las de la lista</a></div><div class="ex-items" id="exItems"></div>
+  <div class="ex-pb" id="exPb"><b id="exPbN"></b><button class="gris" id="exPbV">Vaciar</button><button class="naranja" id="exPbG">📘 Armar playbook</button></div>
+  <div class="ex-pie"><button class="gris" id="exAnt">▲ Anterior</button><button class="gris" id="exSig">Siguiente ▼</button><label style="display:flex;gap:5px;align-items:center;"><input type="checkbox" id="exAuto"> Reproducir al pasar</label><span class="sp">↑ ↓ pasar · Espacio marcar</span></div></div>
+  <div class="ex-vis"><iframe id="exIf" title="Jugada" allowfullscreen allow="fullscreen; remote-playback"></iframe><div class="ex-vacio" id="exVacio">Elige una jugada de la lista</div></div></div>
 <div id="visorMarco"><div class="cabv"><span id="tituloVisor">Jugada</span><button class="gris" id="cerrarVisor" title="Cerrar">✕</button></div><iframe id="marcoVisor" title="Jugada" allowfullscreen allow="fullscreen; remote-playback"></iframe></div>
 
 <div id="planEd"></div>
@@ -2321,6 +2360,125 @@ document.addEventListener("click", (ev) => {
   if (D.jugadas.includes(x)) verJugada(x); else verEjercicio(x);
 }, true);
 $("cerrarVisor").onclick = () => cerrarVisorX();
+/* ------------ explorador de jugadas: lista con filtros al lado + pista y video ------------ */
+const EX = { pb: [], q: "", car: "", eq: "", ord: "rec", fav: false, vid: false, comp: false, rec: false, sel: null, lista: [], listo: false };
+const exAbierto = () => $("exploMarco").classList.contains("ver");
+function exFiltrar() {
+  const q = EX.q.trim().toLowerCase(), hace7 = Date.now() - 7 * 864e5;
+  let L = D.jugadas.filter(x => animDe(x)
+    && (!q || textoDe("jugadas", x).includes(q) || String((x.data && x.data.equipo) || "").toLowerCase().includes(q))
+    && (!EX.car || (EX.car === "__sin" ? !(x.carpeta || "") : ((x.carpeta || "") === EX.car || (x.carpeta || "").startsWith(EX.car + "/"))))
+    && (!EX.eq || String((x.data && x.data.equipo) || "").trim().toLowerCase() === EX.eq.toLowerCase())
+    && (!EX.fav || x.favorita || (x.data && x.data.favorita)) && (!EX.comp || x.compartida) && (!EX.rec || new Date(x.actualizada || 0).getTime() >= hace7) && (!EX.vid || comVideos(x).length > 0));
+  L = L.slice().sort(EX.ord === "az" ? (a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es") : EX.ord === "za" ? (a, b) => String(b.nombre || "").localeCompare(String(a.nombre || ""), "es") : (a, b) => String(b.actualizada || "").localeCompare(String(a.actualizada || "")));
+  return L;
+}
+function exPintarLista() {
+  EX.lista = exFiltrar();
+  $("exN").textContent = EX.lista.length + (EX.lista.length === 1 ? " jugada" : " jugadas");
+  $("exItems").innerHTML = EX.lista.length ? EX.lista.map(x => { const nv = comVideos(x).length, eq = (x.data && x.data.equipo) || "", car = x.carpeta ? ultimo(x.carpeta) : "";
+    const k = EX.pb.indexOf(x.id) + 1;
+    return `<div class="ex-it${x.id === EX.sel ? " on" : ""}" data-id="${esc(x.id)}"><span class="ck${k ? " on" : ""}" data-ck="1" title="Añadir al playbook">${k || ""}</span><div class="t"><b>${esc(x.nombre || "(sin nombre)")}</b><small>${esc([eq, car].filter(Boolean).join(" · ") || "Sin carpeta")}</small></div><span class="bd">${(x.favorita || (x.data && x.data.favorita)) ? "⭐" : ""}${nv ? " 🎬" + (nv > 1 ? nv : "") : ""}</span></div>`; }).join("") : '<p class="vacio" style="padding:20px 8px;">No hay jugadas con estos filtros.</p>';
+}
+function exPintarFiltros() {
+  const J = D.jugadas.filter(x => animDe(x));
+  const cars = [...new Set(J.map(x => x.carpeta || "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const eqs = [...new Set(J.map(x => String((x.data && x.data.equipo) || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  $("exCar").innerHTML = '<option value="">📁 Todas las carpetas</option>' + (J.some(x => !x.carpeta) ? '<option value="__sin">(Sin carpeta)</option>' : "") + cars.map(c => `<option value="${esc(c)}">${esc(c.split("/").join(" › "))}</option>`).join("");
+  $("exEq").innerHTML = '<option value="">🏀 Todos los equipos</option>' + eqs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  $("exCar").value = EX.car; $("exEq").value = EX.eq;
+  const ch = (k, t) => `<button type="button" data-k="${k}" class="${EX[k] ? "on" : ""}">${t}</button>`;
+  $("exChips").innerHTML = ch("vid", "🎬 Con vídeo") + ch("fav", "⭐ Favoritas") + ch("rec", "🕒 Últimos 7 días") + ch("comp", "📤 Compartidas");
+}
+async function exMostrar(x, auto) {
+  EX.sel = x.id; $("exVacio").style.display = "none";
+  document.querySelectorAll("#exItems .ex-it").forEach(e => e.classList.toggle("on", e.dataset.id === x.id));
+  const on = $("exItems").querySelector(".ex-it.on"); if (on) on.scrollIntoView({ block: "nearest" });
+  try { if (typeof CAL !== "undefined" && !CAL.escudos) await cargarEscudos(); } catch (e) { /* nada */ }
+  const msg = { jugada: Object.assign({}, x.data, { nombre: x.nombre, escudo: escudoJugada(x) }), auto: !!auto };
+  const f = $("exIf"); if (EX.listo) { try { f.contentWindow.postMessage(msg, "*"); } catch (e) { /* nada */ } } else EX.pend = msg;
+}
+function exPasar(d) {
+  if (!EX.lista.length) return;
+  let i = EX.lista.findIndex(x => x.id === EX.sel); i = i < 0 ? (d > 0 ? 0 : EX.lista.length - 1) : Math.max(0, Math.min(EX.lista.length - 1, i + d));
+  exMostrar(EX.lista[i], $("exAuto").checked);
+}
+function exAbrir() {
+  try { EX.auto = localStorage.getItem("sf_exauto") === "1"; } catch (e) { EX.auto = false; } $("exAuto").checked = !!EX.auto;
+  exPintarFiltros(); exPintarLista();
+  ovAbrir("explo", () => exCerrar(), exAbierto);
+  $("exploMarco").classList.add("ver"); document.body.classList.add("ex-abierto"); EX.pb = []; exPbBarra(); EX.listo = false; EX.pend = null; $("exVacio").style.display = "";
+  const f = $("exIf"); try { f.contentWindow.location.replace("pizarra.html?visor=1&v=" + VERSION); } catch (e) { f.src = "pizarra.html?visor=1&v=" + VERSION; }
+  if (esMovil()) document.body.classList.remove("menu-ab");
+}
+function exCerrar() { ovCerrado("explo"); $("exploMarco").classList.remove("ver"); document.body.classList.remove("ex-abierto"); EX.listo = false; try { $("exIf").contentWindow.location.replace("about:blank"); } catch (e) { $("exIf").src = "about:blank"; } }
+$("menuExplo").onclick = exAbrir; $("exX").onclick = exCerrar;
+$("exQ").oninput = (e) => { EX.q = e.target.value; exPintarLista(); };
+$("exCar").onchange = (e) => { EX.car = e.target.value; exPintarLista(); };
+$("exEq").onchange = (e) => { EX.eq = e.target.value; exPintarLista(); };
+$("exOrd").onchange = (e) => { EX.ord = e.target.value; exPintarLista(); };
+$("exChips").onclick = (e) => { const b = e.target.closest("button[data-k]"); if (!b) return; EX[b.dataset.k] = !EX[b.dataset.k]; b.classList.toggle("on", EX[b.dataset.k]); exPintarLista(); };
+$("exItems").onclick = (e) => { const it = e.target.closest(".ex-it"); if (!it) return; if (e.target.closest("[data-ck]")) { exMarcar(it.dataset.id); return; } const x = D.jugadas.find(y => y.id === it.dataset.id); if (x) exMostrar(x, $("exAuto").checked); };
+$("exAnt").onclick = () => exPasar(-1); $("exSig").onclick = () => exPasar(1);
+$("exAuto").onchange = (e) => { try { localStorage.setItem("sf_exauto", e.target.checked ? "1" : "0"); } catch (err) { /* nada */ } };
+
+function exPbBarra() {
+  const n = EX.pb.length; $("exPb").classList.toggle("ver", n > 0); $("exPbN").textContent = n + (n === 1 ? " jugada marcada" : " jugadas marcadas");
+  document.querySelectorAll("#exItems .ex-it").forEach(e => { const k = EX.pb.indexOf(e.dataset.id) + 1, c = e.querySelector(".ck"); c.classList.toggle("on", !!k); c.textContent = k || ""; });
+}
+function exMarcar(id) { const i = EX.pb.indexOf(id); if (i >= 0) EX.pb.splice(i, 1); else EX.pb.push(id); exPbBarra(); }
+$("exTodA").onclick = () => { EX.lista.forEach(x => { if (!EX.pb.includes(x.id)) EX.pb.push(x.id); }); exPbBarra(); };
+$("exPbV").onclick = () => { EX.pb = []; exPbBarra(); };
+$("exPbG").onclick = () => {
+  if (!puedeEscribir) { aviso("No tienes permiso para crear playbooks."); return; }
+  const ids = EX.pb.filter(id => D.jugadas.some(y => y.id === id)); if (!ids.length) return;
+  const pbs = D.playbooks.filter(p => !ajena(p)), eq0 = (() => { const x = D.jugadas.find(y => y.id === ids[0]); return (x && x.data && x.data.equipo) || ""; })();
+  const m = ventana(`<h3>📘 Armar playbook con ${ids.length} ${ids.length === 1 ? "jugada" : "jugadas"}</h3>
+    <label>¿Dónde?</label><select id="exPbD"><option value="">➕ Playbook nuevo</option>${pbs.map(p => `<option value="${esc(p.id)}">${esc(p.nombre || "(sin título)")}</option>`).join("")}</select>
+    <div id="exPbNuevo"><label>Título del playbook</label><input id="exPbT" placeholder="Ej: Sistemas de ataque" value="${esc(eq0 ? "Jugadas de " + eq0 : "")}"><label>Equipo (opcional)</label><input id="exPbE" value="${esc(eq0)}"></div>
+    <div id="exPbCapW"><label>Capítulo</label><select id="exPbCap"></select></div>
+    <div id="exPbCapN"><label>Nombre del capítulo</label><input id="exPbCN" placeholder="Ej: Bloqueos directos" value="Jugadas"></div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600;"><input type="checkbox" id="exPbAb" style="width:auto;"> Abrir el playbook al terminar</label>
+    <div class="pie-m"><button class="gris" id="exPbX">Cancelar</button><button class="naranja" id="exPbOk">Guardar</button></div>`);
+  const pintarCap = () => {
+    const pid = $("exPbD").value, p = pbs.find(y => y.id === pid); $("exPbNuevo").style.display = pid ? "none" : "";
+    $("exPbCapW").style.display = pid ? "" : "none";
+    $("exPbCap").innerHTML = (p ? pbCaps(clonar(p)).map((c, i) => `<option value="${i}">${esc(pbTit(c, i))}</option>`).join("") : "") + '<option value="nuevo">➕ Capítulo nuevo…</option>';
+    $("exPbCapN").style.display = (!pid || $("exPbCap").value === "nuevo") ? "" : "none";
+  };
+  $("exPbD").onchange = pintarCap; $("exPbCap").onchange = () => { $("exPbCapN").style.display = $("exPbCap").value === "nuevo" ? "" : "none"; }; pintarCap();
+  $("exPbX").onclick = cerrarVentana;
+  $("exPbOk").onclick = async () => {
+    const pid = $("exPbD").value; let p, nuevo = !pid, ya = 0;
+    if (nuevo) { const t = $("exPbT").value.trim(); if (!t) { aviso("Ponle un título al playbook."); return; } p = { id: idNuevo("b"), nombre: t, equipo: $("exPbE").value.trim(), temporada: "", compartido: false, data: {} }; }
+    else p = clonar(D.playbooks.find(y => y.id === pid));
+    const caps = pbCaps(p), cs = $("exPbCap").value; let cap;
+    if (nuevo) { cap = caps[0]; cap.titulo = $("exPbCN").value.trim() || "Jugadas"; }
+    else if (cs !== "nuevo") cap = caps[Number(cs)];
+    else caps.push(cap = { id: idNuevo("c"), titulo: $("exPbCN").value.trim() || "Jugadas", items: [] });
+    const ya0 = new Set(pbCaps(p).flatMap(c => c.items.filter(pbEsJ).map(it => it.id)));
+    ids.forEach(id => { if (ya0.has(id)) ya++; else cap.items.push({ t: "j", id }); });
+    $("exPbOk").disabled = true;
+    if (await guardarFila("playbooks", p)) {
+      const n = ids.length - ya, ab = $("exPbAb").checked; cerrarVentana(); EX.pb = [];
+      await cargarTodo(); exPintarFiltros(); exPintarLista(); exPbBarra();
+      aviso("📘 " + (nuevo ? "Playbook creado" : "Añadidas al playbook") + " · " + n + (n === 1 ? " jugada" : " jugadas") + (ya ? " (" + ya + " ya estaban)" : ""));
+      if (ab) { exCerrar(); plAbrirPb(D.playbooks.find(y => y.id === p.id) || p); }
+    } else $("exPbOk").disabled = false;
+  };
+};
+document.addEventListener("keydown", (e) => {
+  if (!exAbierto() || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target || {}).tagName || "") && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  if ((e.key === " " || e.key === "Enter") && e.target && e.target.tagName === "BODY" && EX.sel) { e.preventDefault(); exMarcar(EX.sel); return; }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (e.target && e.target.tagName === "SELECT") return; e.preventDefault(); exPasar(e.key === "ArrowDown" ? 1 : -1); }
+});
+window.addEventListener("message", (ev) => {
+  if (!exAbierto()) return; const d = ev.data || {}, f = $("exIf");
+  if (ev.source !== f.contentWindow) return;
+  if (d.visorListo) { EX.listo = true; if (EX.pend) { try { f.contentWindow.postMessage(EX.pend, "*"); } catch (e) { /* nada */ } EX.pend = null; } else { const x = D.jugadas.find(y => y.id === EX.sel); if (x) exMostrar(x, false); } }
+  if (d.exNav) exPasar(d.exNav);
+});
+
 window.addEventListener("message", (ev) => {
   const d = ev.data || {};
   if (d.visorListo && window.__enviarJugada) window.__enviarJugada();
@@ -5564,7 +5722,12 @@ function bienvenida(manual) {
   });
   $("bvNo").onclick = () => cerrar(!manual); $("bvOk").onclick = () => cerrar(true);
 }
-iniciar();
+/* si el arranque falla (por ejemplo sin internet) nunca se queda la pantalla en negro: abre la copia del aparato o explica qué pasó */
+iniciar().catch(async (e) => {
+  const msg = String((e && e.message) || e || "error");
+  try { if (await kv.get(snapK())) { await cargarOffline(); return; } } catch (e2) { /* sigue abajo */ }
+  pantalla("No se pudo abrir el Entrenador. Revisa tu internet y vuelve a intentarlo.<p style=\"font-size:12px;color:#888;margin-top:10px\">" + esc(msg) + "</p><p><a href=\"entrenador.html\" style=\"color:var(--orange);font-weight:800;\">Reintentar</a></p>");
+});
 
 // ---- selector de zona: Estadísticas / Entrenador ----
 (function () {
