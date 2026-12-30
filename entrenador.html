@@ -2197,7 +2197,7 @@ async function pintarComunidad(v) {
 function comVideos(x) {
   const d = (x && x.data) || {}, L = [].concat(d.videos || [], (d.diagrama && d.diagrama.videos) || []);
   if (d.video) L.push({ url: d.video, titulo: "" });
-  const vistos = new Set(); return L.filter(v => v && v.url && !/^(blob|data):/.test(v.url) && !vistos.has(v.url) && vistos.add(v.url));
+  const vistos = new Set(); return L.filter(v => { const k = v && v.url ? v.url + "|" + (v.ini || 0) + "|" + (v.fin || 0) : ""; return v && v.url && !/^(blob|data):/.test(v.url) && !vistos.has(k) && vistos.add(k); });
 }
 function comAbrir(x) {
   const vds = comVideos(x), anim = x.tipo === "jugadas" && diagDe(x) && (diagDe(x).pasos || []).length;
@@ -2206,7 +2206,7 @@ function comAbrir(x) {
     <div class="com-img" style="border:1px solid var(--line);border-radius:12px;max-width:520px;margin:0 auto 12px;">${MINIS[x.id + "|" + x.actualizada] || `<span class="com-ph">${ICONO[x.tipo]}</span>`}</div>
     ${x.descripcion ? `<p style="white-space:pre-wrap;margin:0 0 12px;line-height:1.45;">${esc(x.descripcion)}</p>` : ""}
     ${tagsDe(x).length ? `<div class="com-tg" style="margin:0 0 12px;">${tagsDe(x).map(t => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
-    ${vds.length ? `<h4 style="margin:6px 0 8px;">🎬 Vídeo${vds.length > 1 ? "s" : ""}</h4>${vds.map(v => `<div style="margin:0 0 12px;">${v.titulo ? `<b style="display:block;margin:0 0 4px;">${esc(v.titulo)}</b>` : ""}${videoEmbed(v.url)}</div>`).join("")}` : ""}
+    ${vds.length ? `<h4 style="margin:6px 0 8px;">🎬 Vídeo${vds.length > 1 ? "s" : ""}</h4>${vds.map(v => `<div style="margin:0 0 12px;">${v.titulo ? `<b style="display:block;margin:0 0 4px;">${esc(v.titulo)}</b>` : ""}${videoEmbed(v.url, v.ini, v.fin)}</div>`).join("")}` : ""}
     <div class="pie-m"><button class="gris" id="caX">Cerrar</button>${anim ? '<button class="gris" id="caV">▶ Ver animada</button>' : ""}<button class="naranja" id="caC">Copiar${vds.length ? " con vídeos" : ""}</button></div></div>`);
   $("caX").onclick = cerrarVentana; if ($("caV")) $("caV").onclick = () => { cerrarVentana(); verJugada(x); }; $("caC").onclick = () => { cerrarVentana(); comCopiar(x); };
 }
@@ -5652,12 +5652,14 @@ function pedirFases(x, tipo, id, cb) {
   }
   if (marcoFasesListo) enviar(); else colaFases.push(enviar);
 }
-function videoEmbed(u) {
+function videoEmbed(u, ini, fin) {
+  ini = Math.max(0, Math.floor(Number(ini) || 0)); fin = Math.floor(Number(fin) || 0); if (fin && fin <= ini) fin = 0;
+  const tf = (n) => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0"), cap = (ini || fin) ? `<div class="peq" style="margin:4px 0 0;font-weight:700;">✂ Solo el tramo ${tf(ini)} – ${fin ? tf(fin) : "final"}</div>` : "";
   u = String(u || ""); let m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([\w-]{6,})/.exec(u);
-  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
+  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}?rel=0${ini ? "&start=" + ini : ""}${fin ? "&end=" + fin : ""}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>${cap}`;
   m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u);
-  if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen loading="lazy"></iframe></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || /^(blob|data):/.test(u) || /supabase\.co\/storage/.test(u) || (WORKER_VIDEOS && u.startsWith(WORKER_VIDEOS))) return `<div class="marco-vid"><video controls playsinline preload="metadata" src="${esc(u)}"></video></div>`;
+  if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}${ini ? "#t=" + ini + "s" : ""}" allowfullscreen loading="lazy"></iframe></div>${cap}`;
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || /^(blob|data):/.test(u) || /supabase\.co\/storage/.test(u) || (WORKER_VIDEOS && u.startsWith(WORKER_VIDEOS))) return `<div class="marco-vid"><video controls playsinline preload="metadata" src="${esc(u)}${(ini || fin) ? "#t=" + ini + (fin ? "," + fin : "") : ""}"></video></div>${cap}`;
   return `<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:800;">🔗 Abrir el enlace</a>`;
 }
 function abrirDetalle(tipo, x) {
@@ -5676,7 +5678,7 @@ function abrirDetalle(tipo, x) {
     d.pasos.forEach((q, i) => { const ls = lineas(q.texto); h += `<div class="dj-fase"><h4>${esc(q.titulo || (d.pasos.length > 1 ? "Fase " + (i + 1) : ""))}</h4><div class="pista-w"><div class="pista" data-f="${i}"></div><div class="dj-ov"><button type="button" data-play="${i}" aria-label="Ver esta fase en movimiento">▶</button><span class="ovbar"></span><button type="button" data-fs="1" aria-label="Pantalla completa">⛶</button></div></div>${ls.length ? `<ul>${ls.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}</div>`; });
     h += "</div>";
     const vds = (d.videos || []).filter(v => v && v.url);
-    if (vds.length) h += `<h3 class="dj-vt">🎬 Vídeo${vds.length > 1 ? "s" : ""}</h3><div class="dj-vids">${vds.map(v => `<div class="dj-v">${v.titulo ? `<b>${esc(v.titulo)}</b>` : ""}${videoEmbed(v.url)}</div>`).join("")}</div>`;
+    if (vds.length) h += `<h3 class="dj-vt">🎬 Vídeo${vds.length > 1 ? "s" : ""}</h3><div class="dj-vids">${vds.map(v => `<div class="dj-v">${v.titulo ? `<b>${esc(v.titulo)}</b>` : ""}${videoEmbed(v.url, v.ini, v.fin)}</div>`).join("")}</div>`;
   } else h += '<p class="peq">Todavía no tiene dibujo. Pulsa «Editar» para dibujarla.</p>';
   $("djCuerpo").innerHTML = h; $("djCuerpo").scrollTop = 0; $("detalleJ").classList.add("ver");
   $("djEd").innerHTML = esJ ? "<svg class='ico' viewBox='0 0 24 24' style='vertical-align:-3px;margin-right:6px'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/></svg>Editar jugada" : "<svg class='ico' viewBox='0 0 24 24' style='vertical-align:-3px;margin-right:6px'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/></svg>Editar ejercicio";

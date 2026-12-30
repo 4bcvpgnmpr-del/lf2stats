@@ -767,6 +767,7 @@ window.addEventListener("storage",function(e){if(e.key===K)ap(e.newValue==="oscu
           <div style="flex:2;"><input id="vidTitulo" placeholder="Título (opcional)"></div>
           <button class="naranja" id="btnAddVid" style="flex:none;">＋ Añadir</button>
         </div>
+        <div class="fila" style="margin-top:6px;align-items:center;"><span style="flex:none;font-weight:700;">✂ Solo un tramo (opcional):</span><input id="vidIni" placeholder="desde 3:12" style="flex:none;width:110px;"><span>a</span><input id="vidFin" placeholder="hasta 3:40" style="flex:none;width:110px;"><span class="hint" style="margin:0;">Déjalo vacío para ver el vídeo entero. Vale «3:12» o «192».</span></div>
         <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
           <button class="naranja" id="btnVidGuard" style="flex:none;">🎬 Insertar un vídeo guardado</button><button class="gris" id="btnSubVid" style="flex:none;">⬆ Subir un vídeo de mi ordenador</button><input type="file" id="fileVid" accept="video/*" style="display:none;"><span class="hint" id="subVidEst" style="margin:0;">Ocupa espacio de tu plan; con un enlace no.</span>
         </div>
@@ -1618,7 +1619,7 @@ function arreglarMp4(buf) {
   return cat([f, m, caja("mdat", datos)]);
 }
 
-async function exportarDos(jug, url, dur, ang) {
+async function exportarDos(jug, url, dur, ang, ini, fin) {
   ang = ang || 0;
   const ov = document.createElement("div");
   ov.style.cssText = "position:fixed;inset:0;z-index:3000;background:rgba(10,14,20,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;font-weight:700;font-size:17px;overflow:auto;";
@@ -1671,15 +1672,18 @@ async function exportarDos(jug, url, dur, ang) {
       cx.save(); cx.translate(0, OY + HV); cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H); if (imgPlay) { if (ang) cx.drawImage(cvT, 0, 0, W, H); else cx.drawImage(imgPlay, 0, 0, W, H); } cx.restore();
     };
     dibujar();
+    ini = Math.max(0, Number(ini) || 0); const finV = (Number(fin) > ini && Number(fin) < (vid.duration || 1e9)) ? Number(fin) : (vid.duration || 0);   /* si el vídeo es un tramo, se graba solo ese tramo */
+    if (ini) { await new Promise((ok) => { vid.onseeked = ok; vid.currentTime = ini; setTimeout(ok, 4000); }); vid.onseeked = null; }
     try { await vid.play(); } catch (e) { throw new Error("El navegador no dejó reproducir el video"); }
     rec.start(250);
     const detAnim = animarJugada(j, caja, dur, { enProgreso: pintarPlay, alAcabar: () => { animOk = true; pintarPlay(); } });
     let ult = 0;
     await new Promise((ok) => {
       const lp = () => {
+        if (fin && vid.currentTime >= finV && !vid.paused) vid.pause();
         dibujar();
-        const now = performance.now(); if (now - ult > 300) { ult = now; msg("🎬 Grabando… no cierres esta pantalla<br><span style='font-size:30px'>" + Math.round(vid.currentTime) + " s de " + Math.round(vid.duration || 0) + " s</span>", true); }
-        if (cancelado || ((vid.ended || vid.currentTime >= (vid.duration || 0) - 0.05) && animOk)) { ok(); return; }
+        const now = performance.now(); if (now - ult > 300) { ult = now; msg("🎬 Grabando… no cierres esta pantalla<br><span style='font-size:30px'>" + Math.round(Math.max(0, vid.currentTime - ini)) + " s de " + Math.round(finV - ini) + " s</span>", true); }
+        if (cancelado || ((vid.ended || vid.currentTime >= finV - 0.05) && animOk)) { ok(); return; }
         requestAnimationFrame(lp);
       };
       lp();
@@ -1733,16 +1737,21 @@ function hornearJugada(jug, dur) {
   return { v: 1, nombre: j.nombre || "Jugada", campo: CAMPO_LARGO ? "completo" : "medio", fondo: FONDO, fps, n, dur: total / 1000, fichas, balon, lineas, vis, fases: segs.map(s => ({ ini: s.ini / 1000, fin: s.fin / 1000, titulo: j.pasos[s.i].titulo || "" })) };
 }
 /* ---------- video: youtube, vimeo, archivo o enlace ---------- */
-function videoHtml(u) {
-  u = String(u || "").trim(); if (!u) return "";
+/* tiempos de un tramo: "3:12", "1:03:12", "192" o "3m12s" -> segundos; y al reves */
+function tParse(t) { t = String(t == null ? "" : t).trim().toLowerCase(); if (!t) return 0; let m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t); if (m && (m[1] || m[2] || m[3]) && /[hms]/.test(t)) return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); const p = t.split(":").map(Number); if (p.some(isNaN)) return 0; return p.reduce((a, x) => a * 60 + x, 0); }
+const tFmt = (s) => { s = Math.max(0, Math.round(Number(s) || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, d = (n) => String(n).padStart(2, "0"); return h ? h + ":" + d(m) + ":" + d(x) : m + ":" + d(x); };
+const tDeUrl = (u) => { const m = /[?&#](?:t|start)=([0-9hms:]+)/i.exec(String(u || "")); return m ? tParse(m[1]) : 0; };
+const tTramo = (v) => (Number(v && v.ini) || Number(v && v.fin)) ? `<div class="hint" style="margin:4px 0 0;font-weight:700;">✂ Solo el tramo ${tFmt(v.ini || 0)} – ${v.fin ? tFmt(v.fin) : "final"}</div>` : "";
+function videoHtml(u, ini, fin) {
+  u = String(u || "").trim(); if (!u) return ""; ini = Math.max(0, Math.floor(Number(ini) || 0)); fin = Math.floor(Number(fin) || 0); if (fin && fin <= ini) fin = 0;
   let m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/.exec(u);
-  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
+  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}?rel=0&playsinline=1${ini ? "&start=" + ini : ""}${fin ? "&end=" + fin : ""}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
   m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u);
-  if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}" allowfullscreen loading="lazy"></iframe></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || u.startsWith("https://scoutflow-videos.")) return `<div class="marco-vid"><video controls playsinline src="${esc(u)}"></video></div>`;
+  if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}${ini ? "#t=" + ini + "s" : ""}" allowfullscreen loading="lazy"></iframe></div>`;
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || u.startsWith("https://scoutflow-videos.")) return `<div class="marco-vid"><video controls playsinline src="${esc(u)}${(ini || fin) ? "#t=" + ini + (fin ? "," + fin : "") : ""}"></video></div>`;
   return `<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:800;">🔗 Abrir el enlace</a>`;
 }
-const videosHtml = (j) => (j.videos || []).map(v => `<div style="margin-top:12px;">${v.titulo ? `<b style="display:block;margin-bottom:5px;">${esc(v.titulo)}</b>` : ""}${videoHtml(v.url)}</div>`).join("");
+const videosHtml = (j) => (j.videos || []).map(v => `<div style="margin-top:12px;">${v.titulo ? `<b style="display:block;margin-bottom:5px;">${esc(v.titulo)}</b>` : ""}${videoHtml(v.url, v.ini, v.fin)}${tTramo(v)}</div>`).join("");
 
 /* ============================================================
    EDITOR
@@ -2299,14 +2308,23 @@ function pintarTexto() {
 }
 function pintarVid() {
   const l = jugada.videos || [];
-  $("listaVid").innerHTML = l.length ? l.map((v, i) => `<div class="vid-item"><div class="vista">${v.titulo ? `<b style="display:block;margin-bottom:6px;">${esc(v.titulo)}</b>` : ""}${videoHtml(v.url)}<div class="hint" style="word-break:break-all;">${esc(v.url)}</div></div>
+  $("listaVid").innerHTML = l.length ? l.map((v, i) => `<div class="vid-item"><div class="vista">${v.titulo ? `<b style="display:block;margin-bottom:6px;">${esc(v.titulo)}</b>` : ""}${videoHtml(v.url, v.ini, v.fin)}<div class="hint" style="word-break:break-all;">${esc(v.url)}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;">✂ Tramo: <input data-tr="ini" data-i="${i}" value="${v.ini ? tFmt(v.ini) : ""}" placeholder="desde 0:00" style="width:92px;margin:0;"> a <input data-tr="fin" data-i="${i}" value="${v.fin ? tFmt(v.fin) : ""}" placeholder="hasta (final)" style="width:104px;margin:0;"><button class="gris" data-ok="${i}" style="padding:4px 10px;">Aplicar</button></div></div>
     <button class="gris" data-i="${i}">🗑</button></div>`).join("") : `<p class="hint">Todavía no has añadido ningún vídeo.</p>`;
-  $("listaVid").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { snap(); jugada.videos.splice(Number(b.dataset.i), 1); pintarVid(); guardarBorrador(); }));
+  $("listaVid").querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => { snap(); jugada.videos.splice(Number(b.dataset.i), 1); pintarVid(); guardarBorrador(); }));
+  $("listaVid").querySelectorAll("button[data-ok]").forEach(b => b.addEventListener("click", () => { const i = Number(b.dataset.ok), q = (k) => $("listaVid").querySelector(`[data-tr="${k}"][data-i="${i}"]`).value, a = tParse(q("ini")), z = tParse(q("fin")); if (z && z <= a) { aviso("El final tiene que ser después del inicio."); return; } snap(); const v = jugada.videos[i]; if (a) v.ini = a; else delete v.ini; if (z) v.fin = z; else delete v.fin; pintarVid(); guardarBorrador(); aviso(a || z ? "Tramo guardado ✓" : "Ahora se ve el vídeo entero"); }));
+}
+/* tramo escrito en los campos «desde / hasta» (si el enlace ya trae ?t=192, se usa como inicio); null si hay un error */
+function tramoCampos(url) {
+  let a = tParse($("vidIni").value) || tDeUrl(url || ""), z = tParse($("vidFin").value);
+  if (z && z <= a) { aviso("El final tiene que ser después del inicio."); return null; }
+  const o = {}; if (a) o.ini = a; if (z) o.fin = z; return o;
 }
 function anadirVideo() {
   const url = $("vidUrl").value.trim(); if (!url) { aviso("Pega el enlace del vídeo."); return; }
-  snap(); jugada.videos = jugada.videos || []; jugada.videos.push({ url, titulo: $("vidTitulo").value.trim() });
-  $("vidUrl").value = ""; $("vidTitulo").value = ""; pintarVid(); guardarBorrador();
+  const tr = tramoCampos(url); if (tr === null) return;
+  snap(); jugada.videos = jugada.videos || []; jugada.videos.push(Object.assign({ url, titulo: $("vidTitulo").value.trim() }, tr));
+  $("vidUrl").value = ""; $("vidTitulo").value = ""; $("vidIni").value = ""; $("vidFin").value = ""; pintarVid(); guardarBorrador();
 }
 /* elegir un vídeo de los guardados en «Vídeos de jugadas» (los de la búsqueda con IA) e insertarlo en esta jugada */
 async function elegirVideoGuardado() {
@@ -2326,7 +2344,7 @@ async function elegirVideoGuardado() {
     const f = nn($("vgQ").value), hit = lista.filter(v => (vista === "todos" || v.origen === vista) && (!f || nn((v.titulo || "") + " " + (v.jugada || "") + " " + (v.fuente || "")).includes(f)));
     const caja = m.querySelector("#vgL");
     caja.innerHTML = hit.length ? hit.map((v, i) => `<div style="border:1px solid var(--wood-line,#ccc);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px">${yid(v.url) ? `<div style="aspect-ratio:16/9;border-radius:8px;background:#000 url(https://i.ytimg.com/vi/${yid(v.url)}/mqdefault.jpg) center/cover"></div>` : ""}<b style="font-size:13px">${esc(v.titulo || v.url)}</b><div class="hint" style="margin:0">${esc(v.jugada || "")}${v.fuente ? " · " + esc(v.fuente) : ""}</div><button class="naranja" data-i="${i}">Insertar en la jugada</button></div>`).join("") : `<p class="hint">${lista.length ? "Ninguno coincide." : "Aquí no hay nada. Los de internet se guardan con ⭐ en «Crear con IA»; los tuyos los subes en «Mis vídeos»."}</p>`;
-    caja.querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => { const v = hit[Number(b.dataset.i)]; snap(); jugada.videos = jugada.videos || []; if (jugada.videos.some(x => x.url === v.url)) { aviso("Ese vídeo ya está en la jugada."); return; } jugada.videos.push({ url: v.url, titulo: v.titulo || "" }); pintarVid(); guardarBorrador(); aviso("Vídeo insertado ✓"); }));
+    caja.querySelectorAll("button[data-i]").forEach(b => b.addEventListener("click", () => { const v = hit[Number(b.dataset.i)]; snap(); jugada.videos = jugada.videos || []; const tr = tramoCampos(v.url); if (tr === null) return; if (jugada.videos.some(x => x.url === v.url && (x.ini || 0) === (tr.ini || 0) && (x.fin || 0) === (tr.fin || 0))) { aviso("Ese vídeo (con ese tramo) ya está en la jugada."); return; } jugada.videos.push(Object.assign({ url: v.url, titulo: v.titulo || "" }, tr)); $("vidIni").value = ""; $("vidFin").value = ""; pintarVid(); guardarBorrador(); aviso("Vídeo insertado ✓"); }));
   };
   m.querySelectorAll("#vgT button").forEach(b => b.addEventListener("click", () => { vista = b.dataset.v; m.querySelectorAll("#vgT button").forEach(x => { x.className = x === b ? "naranja" : "gris"; }); pinta(); }));
   $("vgQ").addEventListener("input", pinta); m.querySelector("#vgX").addEventListener("click", () => m.remove()); pinta();
@@ -2349,7 +2367,7 @@ async function subirVideoPc(f) {
     if (!r || !r.ok || !r.j.url) throw new Error((r && r.j && r.j.error) || (r ? "error " + r.status : "sin conexión"));
     const { error } = await nube.from("archivos").upsert({ id, nombre: f.name, tipo: "video", ruta: r.j.url, mime: f.type, tamano: f.size });
     if (error) throw new Error(error.message);
-    snap(); jugada.videos = jugada.videos || []; jugada.videos.push({ url: r.j.url, titulo: $("vidTitulo").value.trim() || f.name.replace(/\.[^.]+$/, "") });
+    snap(); jugada.videos = jugada.videos || []; jugada.videos.push(Object.assign({ url: r.j.url, titulo: $("vidTitulo").value.trim() || f.name.replace(/\.[^.]+$/, "") }, tramoCampos("") || {})); $("vidIni").value = ""; $("vidFin").value = "";
     $("vidTitulo").value = ""; pintarVid(); guardarBorrador(); est.textContent = "✓ Vídeo subido y añadido a la jugada."; aviso("Vídeo subido");
   } catch (e) { est.textContent = "No se pudo subir: " + e.message; aviso("No se pudo subir el vídeo"); }
 }
@@ -2427,7 +2445,7 @@ function crearVisor(ids, dur) {
       const barra = cont.querySelector(":scope > .vmodo"); if (barra) barra.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
       if (forzar || (antes === "pista") !== (m === "pista")) {
         if (m === "pista") cajaV.innerHTML = videosHtml(v.j);
-        else { const x = vids[v.vsel || 0] || vids[0]; cajaV.innerHTML = `<div class="un-video">${videoHtml(x.url)}</div>`; }
+        else { const x = vids[v.vsel || 0] || vids[0]; cajaV.innerHTML = `<div class="un-video">${videoHtml(x.url, x.ini, x.fin)}</div>`; }
       }
       [...cont.children].forEach(el => { el.style.order = m === "ambos" ? (el.id === ids.titulo ? 0 : (el.classList.contains("vmodo") || el.classList.contains("vopc")) ? 1 : el === cajaV ? 2 : el === pista ? 3 : el.classList.contains("reprod") ? 4 : 5) : ""; });
       if (m !== "pista") { const mv = cajaV.querySelector("video,iframe"); void mv; }
@@ -2438,7 +2456,7 @@ function crearVisor(ids, dur) {
     const barra = document.createElement("div"); barra.className = "vmodo";
     barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-x="1" title="Descargar un video con el video arriba y la jugada debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
     cont.insertBefore(barra, pista);
-    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada()); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
+    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada(), q.ini, q.fin); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
     const sel = barra.querySelector("select"); if (sel) sel.addEventListener("change", () => { v.vsel = Number(sel.value) || 0; poner(v.modo, true); });
   };
   v.cerrar = detener;
