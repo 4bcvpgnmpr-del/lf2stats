@@ -1745,7 +1745,7 @@ const tTramo = (v) => (Number(v && v.ini) || Number(v && v.fin)) ? `<div class="
 function videoHtml(u, ini, fin) {
   u = String(u || "").trim(); if (!u) return ""; ini = Math.max(0, Math.floor(Number(ini) || 0)); fin = Math.floor(Number(fin) || 0); if (fin && fin <= ini) fin = 0;
   let m = /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/.exec(u);
-  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}?rel=0&playsinline=1${ini ? "&start=" + ini : ""}${fin ? "&end=" + fin : ""}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
+  if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}?rel=0&playsinline=1&enablejsapi=1${ini ? "&start=" + ini : ""}${fin ? "&end=" + fin : ""}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
   m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u);
   if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}${ini ? "#t=" + ini + "s" : ""}" allowfullscreen loading="lazy"></iframe></div>`;
   if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || u.startsWith("https://scoutflow-videos.")) return `<div class="marco-vid"><video controls playsinline src="${esc(u)}${(ini || fin) ? "#t=" + ini + (fin ? "," + fin : "") : ""}"></video></div>`;
@@ -2403,13 +2403,14 @@ function guardarBorrador() { if (EDITOR) return; try { localStorage.setItem(BORR
 /* ============================================================
    VISOR (vista grande de la biblioteca y vista de las jugadoras)
    ============================================================ */
-function crearVisor(ids, dur) {
-  const v = { j: null, i: 0, parar: null };
+function crearVisor(ids, dur0) {
+  let dur = dur0;   /* milisegundos por fase: baja si se acelera la jugada y sube si se frena */
+  const v = { j: null, i: 0, parar: null, vel: 1, sync: (() => { try { return localStorage.getItem("sf_sync") !== "0"; } catch (e) { return true; } })() };
   const pista = $(ids.pista), ley = $(ids.leyenda), play = $(ids.play), linea = $(ids.linea), tiempo = $(ids.tiempo);
   const mostrar = () => { pista.innerHTML = svgPaso(v.j, v.i, { rotulo: true }); ley.innerHTML = textoLista(v.j.pasos[v.i].texto); };
   const barras = () => linea.querySelectorAll(".seg i");
   const resetBarras = (hasta) => { barras().forEach((b, k) => { b.style.width = hasta != null && k < hasta ? "100%" : "0"; }); };
-  const detener = () => { if (v.parar) { v.parar(); v.parar = null; } v.pausaMs = 0; play.textContent = "▶"; };
+  const detener = () => { if (v.parar) { v.parar(); v.parar = null; if (v.sync) ctlVideo("pausa"); } v.pausaMs = 0; play.textContent = "▶"; };
   v.abrir = (j) => {
     detener(); v.j = normalizar(clonar(j)); v.i = 0;
     $(ids.titulo).textContent = v.j.nombre || "Jugada";
@@ -2417,8 +2418,44 @@ function crearVisor(ids, dur) {
     if (ids.videos) $(ids.videos).innerHTML = videosHtml(v.j);
     prepararOpciones();
     if (ids.videos) prepararModos();
-    preparar();
+    ajustarRitmo(); preparar();
   };
+  /* ---- ritmo: la jugada y el video van juntos y a la misma duracion ---- */
+  const vidsDe = () => (v.j && v.j.videos || []).filter(x => x && x.url);
+  const vidAct = () => vidsDe()[v.vsel || 0] || vidsDe()[0];
+  const elVideo = () => { const c = ids.videos && $(ids.videos); return c ? c.querySelector("video") : null; };
+  const elYt = () => { const c = ids.videos && $(ids.videos); return c ? c.querySelector('iframe[src*="youtube.com"]') : null; };
+  const ytCmd = (f, args) => { const i = elYt(); if (i && i.contentWindow) { try { i.contentWindow.postMessage(JSON.stringify({ event: "command", func: f, args: args || [] }), "*"); } catch (e) { /* nada */ } } };
+  function ctlVideo(accion) {
+    if (!v.sync || v.modo === "pista" || !v.modo) return;
+    const x = vidAct(), ini = x ? Number(x.ini) || 0 : 0, vd = elVideo();
+    if (vd) { try { if (accion === "inicio") { vd.currentTime = ini; vd.play(); } else if (accion === "seguir") vd.play(); else vd.pause(); } catch (e) { /* nada */ } }
+    else if (elYt()) { if (accion === "inicio") { ytCmd("seekTo", [ini, true]); ytCmd("playVideo"); } else if (accion === "seguir") ytCmd("playVideo"); else ytCmd("pauseVideo"); }
+  }
+  v.ctlVideo = ctlVideo;
+  /* cuanto dura el tramo de video (segundos) o null si no se sabe todavia */
+  const largoVideo = () => {
+    const x = vidAct(); if (!x) return null; const ini = Number(x.ini) || 0, fin = Number(x.fin) || 0; if (fin > ini) return fin - ini;
+    const vd = elVideo(); if (vd && isFinite(vd.duration) && vd.duration > 0) return Math.max(1, vd.duration - ini);
+    return null;
+  };
+  const totalCon = (d) => segmentosAnim(v.j, d, 0, v.j.pasos.length).total;
+  function ajustarRitmo() {
+    v.nota = "";
+    if (!v.j) return;
+    if (v.sync && v.modo && v.modo !== "pista") {
+      const L = largoVideo(), t1 = totalCon(dur0);
+      if (!L) { dur = dur0 / (v.vel || 1); v.nota = vidAct() && /youtu|vimeo/.test(vidAct().url) ? "Pon el tramo «desde–hasta» del vídeo para sincronizar el ritmo" : ""; }
+      else if (t1 > 0) {
+        let lo = dur0 * 0.35, hi = dur0 * 3, d = dur0;
+        for (let k = 0; k < 18; k++) { d = (lo + hi) / 2; if (totalCon(d) > L * 1000) hi = d; else lo = d; }
+        dur = Math.max(dur0 * 0.35, Math.min(dur0 * 3, d)); const t2 = totalCon(dur) / 1000;
+        v.nota = "Ritmo sincronizado: la jugada dura " + tiempoTxt(t2 * 1000) + " y el vídeo " + tiempoTxt(L * 1000) + (Math.abs(t2 - L) / L > 0.08 ? " (lo más cerca posible)" : " ✓");
+      }
+    } else dur = dur0 / (v.vel || 1);
+    const b = cont.querySelector(".vmodo [data-s]"), n = cont.querySelector(".vmodo .vnota"); if (b) { b.classList.toggle("on", v.sync); b.firstElementChild.textContent = v.sync ? "activada" : "apagada"; } if (n) n.textContent = v.nota || ""; const bv = cont.querySelector(".vmodo [data-v]"); if (bv) { bv.disabled = v.sync && v.modo !== "pista" && !!largoVideo(); bv.firstElementChild.textContent = (bv.disabled ? "auto" : (v.vel || 1) + "×"); }
+  }
+  v.ajustarRitmo = () => { ajustarRitmo(); if (v.j && !v.parar) preparar(); };
   const preparar = () => {
     const { segs, total } = segmentosAnim(v.j, dur, 0, v.j.pasos.length);
     linea.innerHTML = segs.length ? segs.map(s => `<div class="seg" style="flex:${s.dur + PAUSA_FASE};"><i></i></div>`).join("") : `<div class="seg"><i></i></div>`;
@@ -2448,15 +2485,17 @@ function crearVisor(ids, dur) {
         else { const x = vids[v.vsel || 0] || vids[0]; cajaV.innerHTML = `<div class="un-video">${videoHtml(x.url, x.ini, x.fin)}</div>`; }
       }
       [...cont.children].forEach(el => { el.style.order = m === "ambos" ? (el.id === ids.titulo ? 0 : (el.classList.contains("vmodo") || el.classList.contains("vopc")) ? 1 : el === cajaV ? 2 : el === pista ? 3 : el.classList.contains("reprod") ? 4 : 5) : ""; });
-      if (m !== "pista") { const mv = cajaV.querySelector("video,iframe"); void mv; }
+      if (m !== "pista") { const mv = cajaV.querySelector("video"); if (mv && !mv.__sf) { mv.__sf = 1; mv.addEventListener("loadedmetadata", () => v.ajustarRitmo()); } }
+      v.modo = m; if (v.ajustarRitmo) v.ajustarRitmo();
     };
     const aplicarIncl = () => { const g = inclGuardada(); cont.classList.toggle("incl", g > 0); cont.style.setProperty("--incl", g + "deg"); cont.style.setProperty("--is", String({ 0: 1, 25: 1.1, 38: 1.25, 50: 1.5 }[g] || 1)); }; aplicarIncl();
     v.modo = "pista"; v.vsel = 0; cont.classList.remove("vm-video", "vm-dual"); [...cont.children].forEach(el => { el.style.order = ""; });
     if (!vids.length) return;
     const barra = document.createElement("div"); barra.className = "vmodo";
-    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-x="1" title="Descargar un video con el video arriba y la jugada debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
+    barra.innerHTML = `<button data-m="pista" class="on">Pista</button><button data-m="video">Vídeo</button><button data-m="ambos">Los dos</button><button data-i="1" title="Inclinar la pista (perspectiva)">📐 <span>${INCL_TXT[INCLS.indexOf(inclGuardada())]}</span></button><button data-s="1" class="on" title="La jugada y el vídeo arrancan juntos y la jugada se ajusta a la duración del vídeo">🔗 Sync <span>activada</span></button><button data-v="1" title="Velocidad de la jugada">⏱ <span>1×</span></button><button data-x="1" title="Descargar un video con el video arriba y la jugada debajo">⬇ Exportar</button>` + (vids.length > 1 ? `<select>${vids.map((x, i) => `<option value="${i}">${esc(x.titulo || "Vídeo " + (i + 1))}</option>`).join("")}</select>` : "");
     cont.insertBefore(barra, pista);
-    barra.addEventListener("click", (e) => { const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada(), q.ini, q.fin); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
+    const nota = document.createElement("div"); nota.className = "vnota hint"; nota.style.cssText = "width:100%;margin:2px 0 0;font-size:12px;opacity:.8;"; barra.appendChild(nota);
+    barra.addEventListener("click", (e) => { const sb = e.target.closest("button[data-s]"); if (sb) { v.sync = !v.sync; try { localStorage.setItem("sf_sync", v.sync ? "1" : "0"); } catch (er) { /* nada */ } detener(); v.ajustarRitmo(); return; } const vb = e.target.closest("button[data-v]"); if (vb) { const L = [0.5, 0.75, 1, 1.25, 1.5, 2]; v.vel = L[(L.indexOf(v.vel || 1) + 1) % L.length]; detener(); v.ajustarRitmo(); return; } const x = e.target.closest("button[data-x]"); if (x) { const q = vids[v.vsel || 0] || vids[0]; detener(); exportarDos(v.j, q.url, dur, inclGuardada(), q.ini, q.fin); return; } const ib = e.target.closest("button[data-i]"); if (ib) { const k = (INCLS.indexOf(inclGuardada()) + 1) % INCLS.length, g = INCLS[k]; try { localStorage.setItem("sf_incl", String(g)); } catch (x) { /* nada */ } aplicarIncl(); ib.querySelector("span").textContent = INCL_TXT[k]; return; } const b = e.target.closest("button[data-m]"); if (b) poner(b.dataset.m); });
     const sel = barra.querySelector("select"); if (sel) sel.addEventListener("change", () => { v.vsel = Number(sel.value) || 0; poner(v.modo, true); });
   };
   v.cerrar = detener;
@@ -2475,7 +2514,7 @@ function crearVisor(ids, dur) {
   $(ids.prev).addEventListener("click", () => ir(-1));
   $(ids.next).addEventListener("click", () => ir(1));
   /* pausa: al volver a pulsar sigue desde el mismo punto (no empieza de nuevo) */
-  play.addEventListener("click", () => { if (v.parar) { const ms = v.parar.ms ? v.parar.ms() : 0; v.parar(); v.parar = null; v.pausaMs = ms; play.textContent = "▶"; } else if (v.pausaMs > 0) { v.reproducir(); } else { v.i = 0; resetBarras(0); v.reproducir(); } });
+  play.addEventListener("click", () => { if (v.parar) { const ms = v.parar.ms ? v.parar.ms() : 0; v.parar(); v.parar = null; v.pausaMs = ms; play.textContent = "▶"; ctlVideo("pausa"); } else if (v.pausaMs > 0) { v.reproducir(); ctlVideo("seguir"); } else { v.i = 0; resetBarras(0); ajustarRitmo(); preparar(); v.reproducir(); ctlVideo("inicio"); } });
   return v;
 }
 
