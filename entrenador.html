@@ -140,6 +140,9 @@
   #exploMarco .ex-vis{flex:1;min-width:0;display:flex;position:relative;} #exploMarco .ex-vis iframe{flex:1;border:0;width:100%;}
   #exploMarco .ex-vacio{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.6;font-size:16px;pointer-events:none;text-align:center;padding:20px;}
   body.ex-abierto .velo{z-index:300;}
+  .es-kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:8px 0;} .es-kpis>div{background:rgba(224,96,42,.07);border-radius:10px;padding:8px 10px;} .es-kpis b{display:block;font-size:20px;} .es-kpis small{opacity:.7;font-size:11.5px;}
+  .es-lids{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px;} .es-lid small{display:block;font-weight:800;opacity:.7;margin-bottom:3px;} .es-lid div{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:2px 0;} .es-lid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .es-t th,.es-t td{white-space:nowrap;} .es-t td.es-p,.es-t td.es-v{font-weight:700;min-width:34px;}
   #exploMarco .ex-it .ck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #b9b2a6;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;cursor:pointer;}
   #exploMarco .ex-it .ck.on{background:#e0602a;border-color:#e0602a;}
   #exploMarco .ex-pb{display:none;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:rgba(224,96,42,.1);font-size:14px;flex-wrap:wrap;} #exploMarco .ex-pb.ver{display:flex;}
@@ -3520,10 +3523,10 @@ function eqLeer() { const r = D.archivos.find(a => a.id === "_equipos"); let o =
   /* los equipos de mini basket no dependen de Quintetos: si venían copiados de ahí (mismo id y nombre) se quedan con sus datos pero con nombre propio */
   if (!(o.mb && o.mb.propio)) { const unico = mbe.length === 1; mbe = mbe.map(t => { const copia = eqs.some(x => x.id === t.id && x.nombre === t.nombre); return copia ? Object.assign({}, t, { id: "m" + t.id, nombre: unico ? "Mini basket" : "Mini basket · " + t.nombre }) : t; }); }
   const mact = mbe.find(x => x.id === (o.mb && o.mb.activo)) || mbe.find(x => x.id === "m" + (o.mb && o.mb.activo)) || mbe.find(x => x.id === "m" + act.id) || mbe[0];
-  return { plantilla: act.plantilla || [], asis: act.asis || [], sets: act.sets || [], setId: act.setId || "", mini: mact.mini || [], miniId: mact.miniId || "", mp: mact.mp, equipos: eqs, activo: act.id, mb: { equipos: mbe, activo: mact.id, propio: true } }; }
+  return { plantilla: act.plantilla || [], asis: act.asis || [], est: act.est || [], sets: act.sets || [], setId: act.setId || "", mini: mact.mini || [], miniId: mact.miniId || "", mp: mact.mp, equipos: eqs, activo: act.id, mb: { equipos: mbe, activo: mact.id, propio: true } }; }
 /* varios equipos (cadete, infantil…): cada uno con su plantilla, repartos y partidos de mini basket */
-function eqSync() { const a = EQ.equipos.find(x => x.id === EQ.activo); if (a) { a.plantilla = EQ.plantilla; a.asis = EQ.asis || []; a.sets = EQ.sets; a.setId = EQ.setId; } const m = EQ.mb && EQ.mb.equipos.find(x => x.id === EQ.mb.activo); if (m) { m.mini = EQ.mini || []; m.miniId = EQ.miniId || ""; m.mp = EQ.mp; } }
-async function eqCambiar(id) { eqSync(); const t = EQ.equipos.find(x => x.id === id); if (!t) return; EQ.activo = id; EQ.plantilla = t.plantilla || []; EQ.asis = t.asis || []; EQ.sets = t.sets || []; EQ.setId = t.setId || ""; EQ.sel = null; await eqGuardar(); }
+function eqSync() { const a = EQ.equipos.find(x => x.id === EQ.activo); if (a) { a.plantilla = EQ.plantilla; a.asis = EQ.asis || []; a.est = EQ.est || []; a.sets = EQ.sets; a.setId = EQ.setId; } const m = EQ.mb && EQ.mb.equipos.find(x => x.id === EQ.mb.activo); if (m) { m.mini = EQ.mini || []; m.miniId = EQ.miniId || ""; m.mp = EQ.mp; } }
+async function eqCambiar(id) { eqSync(); const t = EQ.equipos.find(x => x.id === id); if (!t) return; EQ.activo = id; EQ.plantilla = t.plantilla || []; EQ.asis = t.asis || []; EQ.est = t.est || []; EQ.sets = t.sets || []; EQ.setId = t.setId || ""; EQ.sel = null; await eqGuardar(); }
 async function mbCambiar(id) { eqSync(); const t = EQ.mb.equipos.find(x => x.id === id); if (!t) return; EQ.mb.activo = id; EQ.mini = t.mini || []; EQ.miniId = t.miniId || ""; EQ.mp = t.mp; await eqGuardar(); }
 function mbSelHtml(ro) {
   eqAsegurar(); const n = EQ.mb.equipos.length;
@@ -3687,7 +3690,7 @@ function elegirReparto(actual, ok) {
   $("rpX").onclick = cerrarVentana; $("rpL").querySelectorAll("[data-id]").forEach(el => el.onclick = () => { cerrarVentana(); ok(el.dataset.id === actual ? "" : el.dataset.id); });
 }
 /* ------------ Plantilla: fotos y datos, y asistencia (sin necesitar estadísticas) ------------ */
-const PLT = { tab: "jug" };
+const PLT = { tab: "jug", ev: "prom" };
 const PL_POS = ["", "Base", "Escolta", "Alero", "Ala-pívot", "Pívot"];
 const plIni = (j) => esc(((j.nombre || "?").trim().split(/\s+/).map(x => x[0]).slice(0, 2).join("") || "?").toUpperCase());
 const plFoto = (j, cl) => `<span class="pl-f ${cl || ""}">${j.foto ? `<img src="${esc(j.foto)}" alt="">` : plIni(j)}</span>`;
@@ -3779,15 +3782,109 @@ function plAsignar(v) {
     cerrarVentana(); aviso(cambios.length ? "Guardado" : "Sin cambios"); pintarPlantilla(v);
   };
 }
+/* ------------ estadisticas propias de cada equipo (para quien no tiene los datos automaticos): tabla rapida por partido + totales de temporada ------------ */
+const ES_C = ["min", "t1m", "t1a", "t2m", "t2a", "t3m", "t3a", "reb", "ast", "stl", "blk", "tov", "pf", "pm"];
+const ES_T = { min: "MIN", t1m: "TL✓", t1a: "TL", t2m: "T2✓", t2a: "T2", t3m: "T3✓", t3a: "T3", reb: "REB", ast: "AST", stl: "ROB", blk: "TAP", tov: "PER", pf: "FAL", pm: "+/-" };
+const ES_N = { min: "Minutos", t1m: "Tiros libres anotados", t1a: "Tiros libres intentados", t2m: "Tiros de 2 anotados", t2a: "Tiros de 2 intentados", t3m: "Triples anotados", t3a: "Triples intentados", reb: "Rebotes", ast: "Asistencias", stl: "Robos", blk: "Tapones", tov: "Pérdidas", pf: "Faltas", pm: "Más/menos (puntos del equipo con ella en pista)" };
+const estLista = () => { if (!Array.isArray(EQ.est)) EQ.est = []; return EQ.est; };
+const n0 = (v) => Number(v) || 0;
+const estPts = (r) => n0(r.t1m) + 2 * n0(r.t2m) + 3 * n0(r.t3m);
+const estVal = (r) => estPts(r) + n0(r.reb) + n0(r.ast) + n0(r.stl) + n0(r.blk) - (n0(r.t1a) - n0(r.t1m)) - ((n0(r.t2a) + n0(r.t3a)) - (n0(r.t2m) + n0(r.t3m))) - n0(r.tov) - n0(r.pf);
+const estJugo = (r) => !!r && ES_C.some(k => k !== "pm" && n0(r[k]) > 0);
+const estPc = (m, a) => a ? Math.round(100 * m / a) + "%" : "–";
+const estPr = (x, n) => n ? (Math.round(10 * x / n) / 10).toString().replace(".", ",") : "–";
+const estFin = (g) => (g.fin && g.fin[0] !== "" && g.fin[1] !== "" && g.fin[0] != null && g.fin[1] != null) ? [n0(g.fin[0]), n0(g.fin[1])] : null;
+function estJug(id) {
+  const G = estLista().filter(g => estJugo((g.r || {})[id])), T = { pj: G.length };
+  ES_C.forEach(k => { T[k] = G.reduce((a, g) => a + n0(g.r[id][k]), 0); }); T.pts = estPts(T); T.val = estVal(T); return T;
+}
+function estEquipo() {
+  const L = estLista(), T = { pj: L.length, v: 0, d: 0, gf: 0, gc: 0, np: 0 };
+  ES_C.forEach(k => { T[k] = 0; });
+  L.forEach(g => { const f = estFin(g); if (f) { T.np++; T.gf += f[0]; T.gc += f[1]; if (f[0] > f[1]) T.v++; else if (f[0] < f[1]) T.d++; }
+    Object.values(g.r || {}).forEach(r => ES_C.forEach(k => { if (k !== "pm") T[k] += n0(r[k]); })); const e = g.eq || {}; T.reb += n0(e.reb); T.tov += n0(e.tov); T.pf += n0(e.pf); });
+  T.pts = estPts(T); T.val = estVal(T); return T;
+}
+function estVista(v) {
+  const L = estLista(), J = EQ.plantilla, T = estEquipo(), tot = PLT.ev === "tot", ro = !puedeEscribir;
+  if (!L.length) return `<div class="vacio"><div style="font-size:15px;font-weight:700;margin-bottom:6px;">Aún no hay estadísticas</div>${ro ? "" : "Pulsa «＋ Partido» y rellena la tabla al acabar el partido: puntos, rebotes, asistencias… Aquí irás viendo los totales de la temporada de cada jugadora y del equipo."}</div>`;
+  const fil = J.map(j => ({ j, s: estJug(j.id) })).filter(x => x.s.pj > 0).sort((a, b) => b.s.pts - a.s.pts);
+  const lid = (k, nom) => { const o = fil.slice().sort((a, b) => (b.s[k] / b.s.pj) - (a.s[k] / a.s.pj)).slice(0, 3); return `<div class="es-lid"><small>${nom}</small>${o.map(x => `<div><span>${esc(x.j.nombre)}</span><b>${estPr(x.s[k], x.s.pj)}</b></div>`).join("")}</div>`; };
+  const res = `<div class="eq-card" style="margin-bottom:14px;"><h3>Resumen del equipo <span class="peq">${T.pj} ${T.pj === 1 ? "partido" : "partidos"}</span></h3>
+    <div class="es-kpis"><div><b>${T.v}-${T.d}</b><small>Victorias-derrotas</small></div><div><b>${estPr(T.gf, T.np)}</b><small>Puntos a favor</small></div><div><b>${estPr(T.gc, T.np)}</b><small>Puntos en contra</small></div><div><b>${T.np ? (T.gf - T.gc >= 0 ? "+" : "") + estPr(T.gf - T.gc, T.np) : "–"}</b><small>Diferencia</small></div>
+    <div><b>${estPc(T.t2m, T.t2a)}</b><small>T2</small></div><div><b>${estPc(T.t3m, T.t3a)}</b><small>T3</small></div><div><b>${estPc(T.t1m, T.t1a)}</b><small>TL</small></div><div><b>${estPr(T.reb, T.pj)}</b><small>Rebotes/partido</small></div><div><b>${estPr(T.ast, T.pj)}</b><small>Asist./partido</small></div><div><b>${estPr(T.stl, T.pj)}</b><small>Robos/partido</small></div><div><b>${estPr(T.tov, T.pj)}</b><small>Pérdidas/partido</small></div><div><b>${estPr(T.val, T.pj)}</b><small>Valoración/partido</small></div></div>
+    ${fil.length ? `<div class="es-lids">${lid("pts", "Puntos")}${lid("reb", "Rebotes")}${lid("ast", "Asistencias")}${lid("val", "Valoración")}</div>` : ""}</div>`;
+  const filas = fil.map(({ j, s }) => { const p = (x) => tot ? x : estPr(x, s.pj);
+    return `<tr><td class="nm" data-pj="${esc(j.id)}" style="cursor:pointer;">${plFoto(j, "mini")} ${eqEtq(j)}</td><td>${s.pj}</td><td>${tot ? s.min : estPr(s.min, s.pj)}</td><td><b>${p(s.pts)}</b></td><td>${estPc(s.t2m, s.t2a)}</td><td>${estPc(s.t3m, s.t3a)}</td><td>${estPc(s.t1m, s.t1a)}</td><td>${p(s.reb)}</td><td>${p(s.ast)}</td><td>${p(s.stl)}</td><td>${p(s.blk)}</td><td>${p(s.tov)}</td><td>${p(s.pf)}</td><td><b>${p(s.val)}</b></td></tr>`; }).join("");
+  const tabla = `<div class="eq-card" style="margin-bottom:14px;"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><h3 style="margin:0;flex:1;">Jugadoras · temporada</h3><span class="eq-sets" style="margin:0;"><button class="gris ${tot ? "" : "on"}" data-ev="prom">Por partido</button><button class="gris ${tot ? "on" : ""}" data-ev="tot">Totales</button></span></div>
+    <div class="tabla-sc"><table class="mb-t es-t"><thead><tr><th style="text-align:left;">Jugadora</th><th title="Partidos jugados">PJ</th><th title="Minutos">MIN</th><th title="Puntos">PTS</th><th title="% tiros de 2">T2</th><th title="% triples">T3</th><th title="% tiros libres">TL</th><th title="Rebotes">REB</th><th title="Asistencias">AST</th><th title="Robos">ROB</th><th title="Tapones">TAP</th><th title="Pérdidas">PER</th><th title="Faltas">FAL</th><th title="Valoración (puntos + rebotes + asist. + robos + tapones − fallos − pérdidas − faltas)">VAL</th></tr></thead><tbody>${filas}</tbody></table></div></div>`;
+  const par = L.slice().sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))).map(g => { const f = estFin(g); return `<div class="pl-ses" data-eg="${esc(g.id)}"><b>${esc(plFecha(g.fecha))}</b><span class="pl-tp">${g.casa === false ? "Fuera" : "Casa"}</span><span class="peq" style="flex:1;">vs ${esc(g.rival || "Rival")}</span>${f ? `<span class="pl-pc ${f[0] < f[1] ? "bad" : ""}">${f[0]}-${f[1]}</span>` : ""}</div>`; }).join("");
+  return res + tabla + `<div class="eq-card"><h3>Partidos</h3>${par}</div>`;
+}
+function estPartido(id, v) {
+  const ro = !puedeEscribir, J = EQ.plantilla, ex = id ? estLista().find(x => x.id === id) : null, g = ex ? clonar(ex) : { id: idNuevo("g"), fecha: plHoy(), rival: "", casa: true, q: [], fin: ["", ""], eq: {}, r: {}, nota: "" };
+  g.q = g.q || []; g.eq = g.eq || {}; g.r = g.r || {};
+  const dis = ro ? "disabled" : "", q = (i, k) => (g.q[i] || [])[k] == null ? "" : g.q[i][k];
+  const inp = (k, val, w) => `<input type="number" min="0" inputmode="numeric" data-k="${k}" value="${val === "" || val == null ? "" : esc(String(val))}" ${dis} style="width:${w || 46}px;padding:5px 3px;text-align:center;margin:0;">`;
+  const cab = ES_C.map(k => `<th title="${esc(ES_N[k])}">${ES_T[k]}</th>`).join("");
+  const filas = J.map(j => { const r = g.r[j.id] || {}; return `<tr data-j="${esc(j.id)}"><td class="nm" style="position:sticky;left:0;background:#fff;min-width:120px;">${eqEtq(j)}</td>${ES_C.map(k => `<td>${inp(k, r[k] == null ? "" : r[k])}</td>`).join("")}<td class="es-p"><b>0</b></td><td class="es-v">0</td></tr>`; }).join("");
+  const m = ventana(`<h3>${ex ? "Partido" : "Nuevo partido"}</h3>
+    <div class="dos"><div><label>Fecha</label><input type="date" id="esF" value="${esc(g.fecha)}" ${dis}></div><div><label>Rival</label><input id="esR" value="${esc(g.rival || "")}" placeholder="Nombre del rival" ${dis}></div></div>
+    <div class="dos"><div><label>Dónde</label><select id="esC" ${dis}><option value="1" ${g.casa !== false ? "selected" : ""}>En casa</option><option value="0" ${g.casa === false ? "selected" : ""}>Fuera</option></select></div><div><label>Nota (opcional)</label><input id="esN" value="${esc(g.nota || "")}" ${dis}></div></div>
+    <label>Marcador por cuartos</label><div class="tabla-sc"><table class="mb-t"><thead><tr><th></th><th>1º</th><th>2º</th><th>3º</th><th>4º</th><th>Prór.</th><th>FINAL</th></tr></thead><tbody>
+      ${[0, 1].map(k => `<tr><td class="nm">${k ? "Rival" : "Nosotras"}</td>${[0, 1, 2, 3, 4].map(i => `<td><input type="number" min="0" inputmode="numeric" data-q="${i}|${k}" value="${esc(String(q(i, k)))}" ${dis} style="width:46px;padding:5px 3px;text-align:center;margin:0;"></td>`).join("")}<td><input type="number" min="0" inputmode="numeric" id="esFin${k}" value="${esc(String(g.fin && g.fin[k] != null ? g.fin[k] : ""))}" ${dis} style="width:58px;padding:5px 3px;text-align:center;margin:0;font-weight:800;"></td></tr>`).join("")}</tbody></table></div>
+    <label>Estadísticas de cada jugadora</label><p class="peq" style="margin:0 0 6px;">Rellena solo lo que lleves: las que no tengan nada se consideran que no jugaron. TL = tiros libres, T2 = tiros de 2, T3 = triples (✓ = anotados, el otro = intentados).</p>
+    ${J.length ? `<div class="tabla-sc" style="max-height:46vh;overflow:auto;"><table class="mb-t es-t"><thead><tr><th style="text-align:left;position:sticky;left:0;background:#fff;">Jugadora</th>${cab}<th title="Puntos">PTS</th><th title="Valoración">VAL</th></tr></thead><tbody>${filas}</tbody></table></div>` : '<p class="peq">Primero añade jugadoras a la plantilla.</p>'}
+    <label>Del equipo, sin jugadora (opcional)</label><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;"><span>Rebotes ${inp("e_reb", g.eq.reb, 54)}</span><span>Pérdidas ${inp("e_tov", g.eq.tov, 54)}</span><span>Faltas ${inp("e_pf", g.eq.pf, 54)}</span></div>
+    <div class="pie-m">${ro || !ex ? "" : '<button class="gris" id="esDel" style="color:#c0392b;margin-right:auto;">🗑 Borrar</button>'}<button class="gris" id="esX">${ro ? "Cerrar" : "Cancelar"}</button>${ro ? "" : '<button class="naranja" id="esOk">Guardar</button>'}</div>`, true);
+  const leer = (tr) => { const r = {}; tr.querySelectorAll("[data-k]").forEach(i => { if (i.value !== "") r[i.dataset.k] = Number(i.value); }); return r; };
+  const calc = () => m.querySelectorAll("tr[data-j]").forEach(tr => { const r = leer(tr); tr.querySelector(".es-p b").textContent = estPts(r); tr.querySelector(".es-v").textContent = estVal(r); });
+  m.querySelectorAll("tr[data-j] input").forEach(i => i.addEventListener("input", calc)); calc();
+  m.querySelectorAll("[data-q]").forEach(i => i.addEventListener("input", () => { [0, 1].forEach(k => { let s = 0, hay = false; m.querySelectorAll(`[data-q$="|${k}"]`).forEach(c => { if (c.value !== "") { hay = true; s += Number(c.value); } }); if (hay) $("esFin" + k).value = s; }); }));
+  $("esX").onclick = cerrarVentana;
+  if ($("esDel")) $("esDel").onclick = async () => { if (!await confirmar("¿Borrar este partido y sus estadísticas?")) return; EQ.est = estLista().filter(x => x.id !== g.id); cerrarVentana(); await eqGuardar(); pintarPlantilla(v); };
+  if (ro) return;
+  $("esOk").onclick = async () => {
+    g.fecha = $("esF").value || plHoy(); g.rival = $("esR").value.trim(); g.casa = $("esC").value === "1"; g.nota = $("esN").value.trim();
+    g.q = [0, 1, 2, 3, 4].map(i => [0, 1].map(k => { const c = m.querySelector(`[data-q="${i}|${k}"]`); return c && c.value !== "" ? Number(c.value) : null; })).filter(a => a[0] != null || a[1] != null);
+    g.fin = [$("esFin0").value, $("esFin1").value].map(x => x === "" ? "" : Number(x));
+    g.eq = {}; ["reb", "tov", "pf"].forEach(k => { const c = m.querySelector(`[data-k="e_${k}"]`); if (c && c.value !== "") g.eq[k] = Number(c.value); });
+    g.r = {}; m.querySelectorAll("tr[data-j]").forEach(tr => { const r = leer(tr); [["t1m", "t1a"], ["t2m", "t2a"], ["t3m", "t3a"]].forEach(([a, b]) => { if (n0(r[a]) > n0(r[b])) r[b] = r[a]; }); if (estJugo(r) || n0(r.pm)) g.r[tr.dataset.j] = r; });
+    const L = estLista(), i = L.findIndex(x => x.id === g.id); if (i >= 0) L[i] = g; else L.push(g);
+    cerrarVentana(); await eqGuardar(); aviso("Partido guardado ✓"); pintarPlantilla(v);
+  };
+}
+/* informe en PDF: del equipo o de una jugadora */
+function estInforme(jid) {
+  const L = estLista().slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))), nom = plEq() || "Mi equipo", J = EQ.plantilla, h = $("hojaImp");
+  const fila = (cel) => "<tr>" + cel.map((c, i) => `<td${i ? ' style="text-align:center;"' : ""}>${c}</td>`).join("") + "</tr>", th = (arr) => "<tr>" + arr.map((c, i) => `<th${i ? ' style="text-align:center;"' : ""}>${c}</th>`).join("") + "</tr>";
+  let cuerpo = "", titulo = "";
+  if (jid) {
+    const j = eqJug(jid), s = estJug(jid); titulo = j ? j.nombre : "Jugadora";
+    const G = L.filter(g => estJugo((g.r || {})[jid]));
+    cuerpo = `<p style="font-size:11pt;">${s.pj} ${s.pj === 1 ? "partido" : "partidos"} · <b>${estPr(s.pts, s.pj)}</b> puntos · <b>${estPr(s.reb, s.pj)}</b> rebotes · <b>${estPr(s.ast, s.pj)}</b> asistencias · valoración <b>${estPr(s.val, s.pj)}</b> por partido</p>
+      <table class="tp-pt"><thead>${th(["Fecha", "Rival", "MIN", "PTS", "T2", "T3", "TL", "REB", "AST", "ROB", "TAP", "PER", "FAL", "VAL"])}</thead><tbody>${G.map(g => { const r = g.r[jid]; return fila([esc(plFecha(g.fecha)), esc(g.rival || ""), n0(r.min), estPts(r), n0(r.t2m) + "/" + n0(r.t2a), n0(r.t3m) + "/" + n0(r.t3a), n0(r.t1m) + "/" + n0(r.t1a), n0(r.reb), n0(r.ast), n0(r.stl), n0(r.blk), n0(r.tov), n0(r.pf), estVal(r)]); }).join("")}${fila(["<b>Total</b>", "", s.min, "<b>" + s.pts + "</b>", s.t2m + "/" + s.t2a + " (" + estPc(s.t2m, s.t2a) + ")", s.t3m + "/" + s.t3a + " (" + estPc(s.t3m, s.t3a) + ")", s.t1m + "/" + s.t1a + " (" + estPc(s.t1m, s.t1a) + ")", s.reb, s.ast, s.stl, s.blk, s.tov, s.pf, "<b>" + s.val + "</b>"])}</tbody></table>`;
+  } else {
+    const T = estEquipo(); titulo = "Estadísticas de " + nom;
+    const filas = J.map(j => ({ j, s: estJug(j.id) })).filter(x => x.s.pj > 0).sort((a, b) => b.s.pts - a.s.pts).map(({ j, s }) => fila([esc((j.num !== "" && j.num != null ? j.num + " " : "") + j.nombre), s.pj, estPr(s.min, s.pj), s.pts + " (" + estPr(s.pts, s.pj) + ")", estPc(s.t2m, s.t2a), estPc(s.t3m, s.t3a), estPc(s.t1m, s.t1a), estPr(s.reb, s.pj), estPr(s.ast, s.pj), estPr(s.stl, s.pj), estPr(s.blk, s.pj), estPr(s.tov, s.pj), estPr(s.pf, s.pj), estPr(s.val, s.pj)])).join("");
+    cuerpo = `<p style="font-size:11pt;">${T.pj} partidos · balance <b>${T.v}-${T.d}</b> · ${estPr(T.gf, T.np)} puntos a favor y ${estPr(T.gc, T.np)} en contra por partido · T2 ${estPc(T.t2m, T.t2a)} · T3 ${estPc(T.t3m, T.t3a)} · TL ${estPc(T.t1m, T.t1a)}</p>
+      <h3>Jugadoras (por partido)</h3><table class="tp-pt"><thead>${th(["Jugadora", "PJ", "MIN", "PTS (total)", "T2", "T3", "TL", "REB", "AST", "ROB", "TAP", "PER", "FAL", "VAL"])}</thead><tbody>${filas}</tbody></table>
+      <h3>Partidos</h3><table class="tp-pt"><thead>${th(["Fecha", "Rival", "Lugar", "Resultado"])}</thead><tbody>${L.map(g => { const f = estFin(g); return fila([esc(plFecha(g.fecha)), esc(g.rival || ""), g.casa === false ? "Fuera" : "Casa", f ? f[0] + " - " + f[1] + (f[0] > f[1] ? " ✓" : "") : ""]); }).join("")}</tbody></table>`;
+  }
+  h.className = "pdf-plan"; h.innerHTML = `<div class="pdf-cab"><div><small>${jid ? "INFORME DE JUGADORA · " + esc(nom).toUpperCase() : "INFORME DE TEMPORADA"}</small><h1>${esc(titulo)}</h1><div class="pdf-meta">${new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}</div></div></div>${cuerpo}`;
+  window.print();
+}
 function pintarPlantilla(v) {
   eqAsegurar(); const ro = !puedeEscribir, J = EQ.plantilla, A = plAsis();
   const tab = PLT.tab;
-  const cab = `<div class="cab"><h2>Plantilla</h2>${eqSelHtml(ro)}<span class="esp"></span>${ro ? "" : (tab === "jug" ? '<button class="gris" id="plPeg">📋 Pegar lista</button><button class="naranja" id="plNew">＋ Añadir jugadora</button>' : tab === "jgd" ? '<button class="gris" id="jgNew">📁 Nueva carpeta</button><button class="naranja" id="jgAs">＋ Asignar jugadas</button>' : '<button class="naranja" id="asNew">＋ Nueva sesión</button>')}</div>
-    <div class="eq-sets"><button class="gris ${tab === "jug" ? "on" : ""}" data-pt="jug">👤 Jugadoras (${J.length})</button><button class="gris ${tab === "asi" ? "on" : ""}" data-pt="asi">✅ Asistencia (${A.length})</button><button class="gris ${tab === "jgd" ? "on" : ""}" data-pt="jgd">🏀 Jugadas (${plJugadas().length})</button></div>`;
+  const cab = `<div class="cab"><h2>Plantilla</h2>${eqSelHtml(ro)}<span class="esp"></span>${ro ? "" : (tab === "jug" ? '<button class="gris" id="plPeg">📋 Pegar lista</button><button class="naranja" id="plNew">＋ Añadir jugadora</button>' : tab === "jgd" ? '<button class="gris" id="jgNew">📁 Nueva carpeta</button><button class="naranja" id="jgAs">＋ Asignar jugadas</button>' : tab === "est" ? '<button class="gris" id="esPdf">🖨 Informe PDF</button><button class="naranja" id="esNew">＋ Partido</button>' : '<button class="naranja" id="asNew">＋ Nueva sesión</button>')}</div>
+    <div class="eq-sets"><button class="gris ${tab === "jug" ? "on" : ""}" data-pt="jug">👤 Jugadoras (${J.length})</button><button class="gris ${tab === "asi" ? "on" : ""}" data-pt="asi">✅ Asistencia (${A.length})</button><button class="gris ${tab === "jgd" ? "on" : ""}" data-pt="jgd">🏀 Jugadas (${plJugadas().length})</button><button class="gris ${tab === "est" ? "on" : ""}" data-pt="est">📊 Estadísticas (${estLista().length})</button></div>`;
   let cuerpo = "";
   if (tab === "jug") {
     cuerpo = J.length ? `<div class="pl-rej">${J.map(j => { const a = plPct(j.id), ed = plEdad(j.nac); return `<div class="pl-card" data-pj="${esc(j.id)}">${plFoto(j)}<div class="pl-i"><div class="pl-n">${j.num !== "" && j.num != null ? `<b>${esc(String(j.num))}</b> ` : ""}${esc(j.nombre)}</div><div class="peq">${[j.pos, ed].filter(Boolean).map(esc).join(" · ") || "&nbsp;"}</div>${j.aviso ? `<div class="pl-av">⚠️ ${esc(j.aviso)}</div>` : ""}</div>${j.email ? '<span title="Tiene correo de acceso" style="flex:none;">✉️</span>' : ""}${a ? `<span class="pl-pc ${a.pct < 60 ? "bad" : ""}" title="Asistencia">${a.pct}%</span>` : ""}</div>`; }).join("")}</div>`
       : `<div class="vacio"><div style="font-size:15px;font-weight:700;margin-bottom:6px;">Aún no tienes jugadoras</div>${ro ? "" : "Añádelas una a una o pega la lista de nombres. Con la ficha puedes guardar foto, fecha de nacimiento, teléfono y notas."}</div>`;
+  } else if (tab === "est") {
+    cuerpo = estVista(v);
   } else if (tab === "jgd") {
     const L = plJugadas();
     cuerpo = L.length ? `<div class="eq-card"><h3>Jugadas de ${esc(plEq())} <span class="peq">${L.length}</span></h3><div class="pl-acc"><button class="gris" id="jgCmp" title="Jugadas en movimiento y próximos eventos del calendario">🔗 Compartir con el equipo</button><button class="gris" id="jgPdf">🖨 PDF</button>${ro ? "" : '<button class="gris" id="jgPb">📘 Crear playbook</button>'}</div>${(() => { const G = {}; L.forEach(x => { (G[plGrupo(x)] = G[plGrupo(x)] || []).push(x); }); const ks = Object.keys(G).sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b, "es")), con = ks.some(Boolean); return ks.map(g => (con ? `<div class="peq" style="font-weight:800;padding:10px 4px 4px;">📁 ${esc(g || "Sin carpeta")} (${G[g].length})</div>` : "") + G[g].map(x => `<div class="pl-ses" data-jv="${esc(x.id)}"><span class="pl-jm" data-mini="${esc(x.id)}">${MINIS[x.id + "|" + x.actualizada] || ICONO.jugadas}</span><b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(x.nombre || "Jugada")}</b><span class="peq">${esc(x.carpeta || "")}</span>${ro ? "" : `<button class="gris" data-jg="${esc(x.id)}" title="Mover a una carpeta">📁</button><button class="gris" data-jq="${esc(x.id)}" title="Quitar de este equipo">✕</button>`}</div>`).join("")).join(""); })()}</div>`
@@ -3804,6 +3901,10 @@ function pintarPlantilla(v) {
   v.querySelectorAll("[data-pt]").forEach(b => b.onclick = () => { PLT.tab = b.dataset.pt; pintarPlantilla(v); });
   v.querySelectorAll("[data-pj]").forEach(b => b.onclick = () => plFicha(b.dataset.pj, v));
   v.querySelectorAll("[data-as]").forEach(b => b.onclick = () => plSesion(b.dataset.as, v));
+  v.querySelectorAll("[data-eg]").forEach(b => b.onclick = () => estPartido(b.dataset.eg, v));
+  v.querySelectorAll("[data-ev]").forEach(b => b.onclick = () => { PLT.ev = b.dataset.ev; pintarPlantilla(v); });
+  if ($("esPdf")) $("esPdf").onclick = () => { if (!estLista().length) { aviso("Aún no hay estadísticas."); return; } estInforme(""); };
+  if ($("esNew")) $("esNew").onclick = () => { if (!EQ.plantilla.length) { aviso("Primero añade a las jugadoras."); return; } estPartido("", v); };
   v.querySelectorAll("[data-jv]").forEach(b => b.onclick = (ev) => { if (ev.target.closest("[data-jq],[data-jg]")) return; const x = D.jugadas.find(y => y.id === b.dataset.jv); if (x) verJugada(x); });
   if ($("jgPdf")) $("jgPdf").onclick = () => { const p = plPlaybook(false); plAbrirPb(p); aviso("Preparando el PDF con los dibujos…"); setTimeout(() => { const r = $("pbLect"); if (r) imprimirPb(r); }, 2200); };
   if (ro) return;
@@ -3847,9 +3948,11 @@ function plFicha(id, v) {
     <label>Correo de acceso a la app de jugadoras</label><input id="pjE" type="email" value="${esc(j.email || "")}" placeholder="Opcional" ${dis}><p class="peq" style="margin:4px 0 0;">Solo se guarda. El acceso se activará cuando esté lista la app de jugadoras para tu plan.</p>
     <label>⚠️ Aviso (lesión, alergia…)</label><input id="pjA" value="${esc(j.aviso || "")}" placeholder="Solo si hay algo importante" ${dis}>
     <label>Notas del entrenador</label><textarea id="pjO" style="min-height:90px;" ${dis}>${esc(j.notas || "")}</textarea>
+    ${(() => { const e = id ? estJug(id) : null; return e && e.pj ? `<p class="peq" style="margin:8px 0 0;">Estadísticas: <b>${e.pj}</b> partidos · <b>${estPr(e.pts, e.pj)}</b> pts · <b>${estPr(e.reb, e.pj)}</b> reb · <b>${estPr(e.ast, e.pj)}</b> ast · valoración <b>${estPr(e.val, e.pj)}</b> <button class="gris" id="pjEs" type="button" style="padding:3px 9px;margin-left:6px;">🖨 Informe</button></p>` : ""; })()}
     ${a ? `<p class="peq" style="margin:8px 0 0;">Asistencia: <b>${a.pct}%</b> · ${a.p} de ${a.n} sesiones${a.f ? ` · ${a.f} falta${a.f > 1 ? "s" : ""}` : ""}${a.j ? ` · ${a.j} justificada${a.j > 1 ? "s" : ""}` : ""}</p>` : ""}
     <div class="pie-m">${ro || !id ? "" : '<button class="gris" id="pjDel" style="color:#c0392b;margin-right:auto;">🗑 Quitar</button>'}<button class="gris" id="pjX">${ro ? "Cerrar" : "Cancelar"}</button>${ro ? "" : '<button class="naranja" id="pjOk">Guardar</button>'}</div>`);
   $("pjX").onclick = cerrarVentana;
+  if ($("pjEs")) $("pjEs").onclick = () => { cerrarVentana(); estInforme(id); };
   if (ro) return;
   const pf = () => { $("plFv").innerHTML = plFoto(Object.assign({}, j, { nombre: $("pjN").value || "?", foto }), "grande"); };
   $("plFb").onclick = () => $("plFi").click();
