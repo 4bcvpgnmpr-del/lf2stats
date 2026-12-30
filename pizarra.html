@@ -1748,7 +1748,7 @@ function videoHtml(u, ini, fin) {
   if (m) return `<div class="marco-vid"><iframe src="https://www.youtube.com/embed/${m[1]}?rel=0&playsinline=1&enablejsapi=1${ini ? "&start=" + ini : ""}${fin ? "&end=" + fin : ""}" allowfullscreen loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture"></iframe></div>`;
   m = /vimeo\.com\/(?:video\/)?(\d+)/.exec(u);
   if (m) return `<div class="marco-vid"><iframe src="https://player.vimeo.com/video/${m[1]}${ini ? "#t=" + ini + "s" : ""}" allowfullscreen loading="lazy"></iframe></div>`;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || u.startsWith("https://scoutflow-videos.")) return `<div class="marco-vid"><video controls playsinline src="${esc(u)}${(ini || fin) ? "#t=" + ini + (fin ? "," + fin : "") : ""}"></video></div>`;
+  if (/\.(mp4|webm|mov)(\?|$)/i.test(u) || u.startsWith("https://scoutflow-videos.")) return `<div class="marco-vid"><video controls playsinline preload="auto" src="${esc(u)}${(ini || fin) ? "#t=" + ini + (fin ? "," + fin : "") : ""}"></video></div>`;
   return `<a href="${esc(u)}" target="_blank" rel="noopener" style="font-weight:800;">🔗 Abrir el enlace</a>`;
 }
 const videosHtml = (j) => (j.videos || []).map(v => `<div style="margin-top:12px;">${v.titulo ? `<b style="display:block;margin-bottom:5px;">${esc(v.titulo)}</b>` : ""}${videoHtml(v.url, v.ini, v.fin)}${tTramo(v)}</div>`).join("");
@@ -2433,6 +2433,17 @@ function crearVisor(ids, dur0) {
     else if (elYt()) { if (accion === "inicio") { ytCmd("seekTo", [ini, true]); ytCmd("playVideo"); } else if (accion === "seguir") ytCmd("playVideo"); else ytCmd("pauseVideo"); }
   }
   v.ctlVideo = ctlVideo;
+  /* manda el video a rodar y espera a que de verdad se vea moverse (carga, salto al minuto…): solo entonces arranca la jugada, para que vayan a la vez */
+  function esperaVideo(accion) {
+    return new Promise((ok) => {
+      if (!v.sync || !v.modo || v.modo === "pista") { ok(); return; }
+      const vd = elVideo(), yt = elYt(); if (!vd && !yt) { ok(); return; }
+      let hecho = false; const fin = () => { if (hecho) return; hecho = true; if (vd) vd.removeEventListener("playing", fin); window.removeEventListener("message", msg); ok(); };
+      const msg = (e) => { if (!yt || e.source !== yt.contentWindow) return; let d = e.data; try { if (typeof d === "string") d = JSON.parse(d); } catch (er) { return; } if (d && ((d.event === "onStateChange" && d.info === 1) || (d.event === "infoDelivery" && d.info && d.info.playerState === 1))) fin(); };
+      if (vd) vd.addEventListener("playing", fin); else { window.addEventListener("message", msg); try { yt.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*"); } catch (er) { /* nada */ } }
+      setTimeout(fin, 3500); ctlVideo(accion);
+    });
+  }
   /* cuanto dura el tramo de video (segundos) o null si no se sabe todavia */
   const largoVideo = () => {
     const x = vidAct(); if (!x) return null; const ini = Number(x.ini) || 0, fin = Number(x.fin) || 0; if (fin > ini) return fin - ini;
@@ -2513,8 +2524,9 @@ function crearVisor(ids, dur0) {
   const ir = (d) => { if (!v.j) return; detener(); v.i = Math.max(0, Math.min(v.j.pasos.length - 1, v.i + d)); resetBarras(v.i); mostrar(); };
   $(ids.prev).addEventListener("click", () => ir(-1));
   $(ids.next).addEventListener("click", () => ir(1));
+  const arrancar = async (accion) => { v.esperando = true; if (v.sync && v.modo && v.modo !== "pista") play.textContent = "⏳"; try { await esperaVideo(accion); } finally { v.esperando = false; } if (!v.parar) { v.reproducir(); if (!v.parar) play.textContent = "▶"; } };
   /* pausa: al volver a pulsar sigue desde el mismo punto (no empieza de nuevo) */
-  play.addEventListener("click", () => { if (v.parar) { const ms = v.parar.ms ? v.parar.ms() : 0; v.parar(); v.parar = null; v.pausaMs = ms; play.textContent = "▶"; ctlVideo("pausa"); } else if (v.pausaMs > 0) { v.reproducir(); ctlVideo("seguir"); } else { v.i = 0; resetBarras(0); ajustarRitmo(); preparar(); v.reproducir(); ctlVideo("inicio"); } });
+  play.addEventListener("click", () => { if (v.parar) { const ms = v.parar.ms ? v.parar.ms() : 0; v.parar(); v.parar = null; v.pausaMs = ms; play.textContent = "▶"; ctlVideo("pausa"); } else if (v.esperando) { /* ya está cargando el video */ } else if (v.pausaMs > 0) { arrancar("seguir"); } else { v.i = 0; resetBarras(0); ajustarRitmo(); preparar(); arrancar("inicio"); } });
   return v;
 }
 
