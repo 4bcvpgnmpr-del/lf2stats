@@ -3283,6 +3283,7 @@ function pEd() {
       ${ro ? "" : `<div class="pe-add"><span class="pe-addb"><button id="peAdd">${IC.plus.replace('width="24" height="24"','width="18" height="18"')} Añadir segmento</button><button id="peAddM" title="Más opciones">${IC.chev}</button></span><button class="gris" id="peJg" style="margin-left:8px;">🏀 Añadir jugada</button><button class="gris" id="peEq" style="margin-left:8px;">👥 Quintetos y equipos</button></div>`}</div>`;
   } else if (tab === "det") {
     cuerpo = `<div class="pe-cuerpo"><div class="pe-card"><div class="dos"><div><label style="margin-top:0;">Fecha</label><input type="date" id="pdF" value="${esc(p.fecha || "")}" ${ro ? "disabled" : ""}></div><div><label style="margin-top:0;">Hora de inicio</label><input type="time" id="pdH" value="${esc(d.inicio || "18:00")}" ${ro ? "disabled" : ""}></div></div>
+      <label>Equipo</label><input id="pdE" list="dlpe" value="${esc(d.equipo || "")}" placeholder="Para qué equipo es (cadete, primer equipo…)" ${ro ? "disabled" : ""}><datalist id="dlpe">${(() => { try { eqAsegurar(); return (EQ.equipos || []).map(q => `<option value="${esc(q.nombre)}">`).join(""); } catch (e) { return ""; } })()}</datalist>
       <label>Carpeta</label><input id="pdC" list="dlpl" value="${esc(p.carpeta || "")}" placeholder="Sin carpeta" ${ro ? "disabled" : ""}><datalist id="dlpl">${carpetasDe("planes").map(c => `<option value="${esc(c.nombre)}">`).join("")}</datalist>
       <label>Objetivo / notas generales</label><textarea id="pdN" style="min-height:120px;" ${ro ? "disabled" : ""}>${rtEscRaw(d.notas || "")}</textarea></div></div>`;
   } else {
@@ -3344,8 +3345,8 @@ function pEd() {
       $("peAddM").onclick = (e) => abrirMenu(e, [["▭ Segmento vacío", nuevoSeg], ["🏀 Añadir jugada…", () => elegirJugadaPlan((id) => { const j = D.jugadas.find(y => y.id === id); if (!j) return; lista.push({ id, titulo: j.nombre || "Jugada", min: 5, notas: "" }); histPlan(); pEd(); })], ["👥 Quintetos y equipos…", () => repartoRapido(null)], ["🎯 Crear ejercicio nuevo", () => crearEjercicioRapido((id) => { const ej = D.ejercicios.find(y => y.id === id); if (!ej) return; lista.push({ id, titulo: ej.nombre, min: (ej.data && ej.data.minutos) || 10, notas: "" }); histPlan(); pEd(); })], ["🕘 Reutilizar segmentos anteriores", () => reutilizarSegmentos()], ["▬ Añadir encabezado de sección", () => { lista.push({ sec: true, titulo: "" }); histPlan(); pEd(); const ins = root.querySelectorAll(".pe-fila input[data-f=sec]"); if (ins.length) ins[ins.length - 1].focus(); }]]);
     }
   } else if (tab === "det") {
-    const volc = () => { p.fecha = $("pdF").value || null; d.inicio = $("pdH").value || "18:00"; p.carpeta = $("pdC").value.trim(); d.notas = $("pdN").value; PL.sucio = true; const g = $("peG"); if (g) g.textContent = "Guardar"; };
-    ["pdF", "pdH", "pdC", "pdN"].forEach(id => { $(id).addEventListener("input", volc); $(id).addEventListener("change", () => { volc(); histPlan(); }); });
+    const volc = () => { p.fecha = $("pdF").value || null; d.inicio = $("pdH").value || "18:00"; p.carpeta = $("pdC").value.trim(); d.notas = $("pdN").value; if ($("pdE").value.trim()) d.equipo = $("pdE").value.trim(); else delete d.equipo; PL.sucio = true; const g = $("peG"); if (g) g.textContent = "Guardar"; };
+    ["pdF", "pdH", "pdC", "pdN", "pdE"].forEach(id => { $(id).addEventListener("input", volc); $(id).addEventListener("change", () => { volc(); histPlan(); }); });
   } else {
     if ($("pvAddR")) $("pvAddR").onclick = () => { d.reflexion = ""; histPlan(); pEd(); $("pvR").focus(); };
     if ($("pvR")) { $("pvR").addEventListener("input", () => { d.reflexion = $("pvR").value; PL.sucio = true; const g = $("peG"); if (g) g.textContent = "Guardar"; }); $("pvR").addEventListener("change", () => histPlan()); }
@@ -5206,6 +5207,17 @@ function tpFormEtapa(t, e) {
   };
 }
 /* semanas de la temporada con su etapa, partidos, planes y minutos por categoría */
+/* palabras que identifican a un equipo ("cadete", "infantil"…) para saber de quien es un plan que no tiene equipo puesto */
+const tpPal = (s) => new Set(String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !["equipo", "club", "basket", "basketball", "baloncesto", "femenino", "masculino"].includes(w)));
+function tpPlanAjeno(p, t) {
+  try {
+    if ((p.data || {}).equipo) return String(p.data.equipo).trim().toLowerCase() !== String(t.equipo || "").trim().toLowerCase();
+    if (!String(t.equipo || "").trim()) return false;
+    eqAsegurar(); const yo = tpPal(t.equipo), txt = tpPal((p.nombre || "") + " " + (p.carpeta || ""));
+    if ([...txt].some(w => yo.has(w))) return false;   /* el nombre del plan habla de mi equipo */
+    return (EQ.equipos || []).concat(tpLista().map(x => ({ nombre: x.equipo }))).some(q => q.nombre && [...tpPal(q.nombre)].some(w => txt.has(w) && !yo.has(w)));   /* habla de otro equipo mio (cadete, infantil…) */
+  } catch (e) { return false; }
+}
 function tpSemanas(t) {
   if (CAL.ev === null) CAL.ev = calLeer();
   let evs = []; try { evs = calEventos().filter(x => x.tipo === "feb" || x.tipo === "partido"); } catch (e) { evs = []; }
@@ -5214,7 +5226,7 @@ function tpSemanas(t) {
   while (l <= t.fin && n < 60) {
     n++; const d = tpMas(l, 6), et = (t.etapas || []).find(e => e.ini <= d && e.fin >= l) || null;
     const par = evs.filter(x => x.fecha >= l && x.fecha <= d && (!eqN || x.tipo === "feb" || !x.cat || String(x.cat).trim().toLowerCase() === eqN));
-    const planes = D.planes.filter(p => p.fecha && String(p.fecha).slice(0, 10) >= l && String(p.fecha).slice(0, 10) <= d && (!eqN || !((p.data || {}).equipo) || String(p.data.equipo).trim().toLowerCase() === eqN));
+    const planes = D.planes.filter(p => p.fecha && String(p.fecha).slice(0, 10) >= l && String(p.fecha).slice(0, 10) <= d && (!eqN || !tpPlanAjeno(p, t)));
     const cats = {}; let min = 0;
     planes.forEach(p => ((p.data || {}).ejercicios || []).forEach(s2 => { if (s2.sec) return; const ej = ejDe(s2), c = (ej && ej.data && ej.data.categoria) || "Otros", mm = Number(s2.min) || 0; cats[c] = (cats[c] || 0) + mm; min += mm; }));
     out.push({ n, l, d, et, par, planes, cats, min, w: (t.semanas || {})[l] || {} });
